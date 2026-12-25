@@ -204,6 +204,50 @@ inline bool is_EMPTY(Color color) {
     return color >> 6;
 }
 
+// Set of lines on the board, one bit per line:
+//   bits  0..15: columns   (x)
+//   bits 16..31: rows      (y)
+//   bits 32..62: diagonals (x+y), not used for ruleset 8
+// Along each of these 3 directions a jump either stays on the same line or goes
+// 2 lines further, passing over a jumpee on the line in between.
+// (for ruleset 8 a jump can move 4 diagonals)
+using Lines = uint64_t;
+uint const LINES_ROW      = 16;
+uint const LINES_DIAGONAL = 32;
+
+// lines is a set of lines without jumpee that a soldier still has to cross.
+// Returns a lower bound on the number of extra jumpees that are needed. One
+// jumpee can be on a missing column, row and diagonal at the same time
+inline uint missing_jumpees(Lines lines) FUNCTIONAL;
+uint missing_jumpees(Lines lines) {
+    return max(max(__builtin_popcountll(lines       & 0xffff),
+                   __builtin_popcountll(lines >> LINES_ROW & 0xffff)),
+               __builtin_popcountll(lines >> LINES_DIAGONAL));
+}
+
+// Counts how many soldiers need how many extra jumpees
+class JumpeeCount {
+  public:
+    inline JumpeeCount() { count_.fill(0); }
+    inline void add(Lines lines) { ++count_[lines ? missing_jumpees(lines) : 0]; }
+    // All nr soldiers must enter the red base, one per blue move, without any
+    // other blue moves. So only red can provide extra jumpees, one per red move.
+    // red_moves is the number of red moves before the first blue move.
+    inline bool possible(uint nr, uint red_moves) const PURE {
+        uint sum = 0;
+        for (uint missing=0; sum < nr; ++missing) {
+            // The soldiers that need fewer jumpees are already on the red base
+            if (missing > sum + red_moves) return false;
+            sum += count_[missing];
+        }
+        return true;
+    }
+  private:
+    // count_[n] is the number of soldiers that need n extra jumpees. A soldier
+    // crosses at most every second line
+    array<uint8_t, 17> count_;
+};
+
 using Parity = uint8_t;
 using ParityCount = array<int, 4>;
 
@@ -308,6 +352,8 @@ class Coord {
     inline uint8_t edge_red() const PURE;
     inline EdgeSlides edge_slides() const PURE;
     inline uint8_t deep_red() const PURE;
+    inline Lines lines() const PURE;
+    inline Lines lines_needed() const PURE;
     inline uint8_t shallow_red() const PURE;
     inline uint8_t deepness() const PURE;
     inline  int8_t progress() const PURE;
@@ -2429,6 +2475,15 @@ class Tables {
     inline uint8_t deep_red(Coord const pos) const FUNCTIONAL {
         return deep_red_[pos];
     }
+    // The lines this position is on
+    inline Lines lines(Coord const pos) const FUNCTIONAL {
+        return lines_[pos];
+    }
+    // The lines that must contain a jumpee for a soldier on this position to
+    // reach the red base using only jumps
+    inline Lines lines_needed(Coord const pos) const FUNCTIONAL {
+        return lines_needed_[pos];
+    }
     inline uint8_t shallow_red(Coord const pos) const FUNCTIONAL {
         return shallow_red_[pos];
     }
@@ -2572,6 +2627,8 @@ class Tables {
     BoardTable<uint8_t> edge_red_;
     BoardTable<EdgeSlides> edge_slides_;
     BoardTable<uint8_t> deep_red_;
+    BoardTable<Lines> lines_;
+    BoardTable<Lines> lines_needed_;
     BoardTable<uint8_t> shallow_red_;
     BoardTable<uint8_t> deepness_;
     BoardTable<uint32_t> red_bit_;
@@ -2643,6 +2700,14 @@ EdgeSlides Coord::edge_slides() const {
 
 uint8_t Coord::deep_red() const {
     return tables.deep_red(*this);
+}
+
+Lines Coord::lines() const {
+    return tables.lines(*this);
+}
+
+Lines Coord::lines_needed() const {
+    return tables.lines_needed(*this);
 }
 
 uint8_t Coord::shallow_red() const {
