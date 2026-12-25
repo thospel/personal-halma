@@ -150,7 +150,9 @@ Statistics NAME(uint thid,
         // All blue moves must now be from off base to on_base:
         bool const blue_base_only = available_moves <= off_base_from*2;
         // All blue moves must now be jumps from off base to on_base:
-        bool const blue_jump_only = blue_base_only && !slides;
+        // (without a parity deficit slides are still possible if their parity
+        //  changes cancel out)
+        bool const blue_jump_only = blue_base_only && !slides && !tables.slides_can_cancel();
 
 #if BLUE_TO_MOVE
         array<ParityCount, 3> non_blue_count;
@@ -544,7 +546,7 @@ Statistics NAME(uint thid,
                                 nr_reachable += 1-val.base_red();
                                 uint blues = nr_reachable;
 
-                                if (slides)
+                                if (slides || tables.slides_can_cancel())
                                     // We could preprocess this quite a bit
                                     for (uint i = 0; i < nr_reachable; ++i) {
                                         Coord const pos = reachable[i];
@@ -646,7 +648,7 @@ Statistics NAME(uint thid,
                         if (blue_base_only) {
                             uint r_top = red_top;
 
-                            if (slides) {
+                            if (slides || tables.slides_can_cancel()) {
                                 for (uint i = r_top+1; i < reachable.size(); ++i) {
                                     auto targets = reachable[i].slide_targets();
                                     for (uint r = 0; r < RULES; ++r, targets.next()) {
