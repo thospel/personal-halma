@@ -2440,6 +2440,23 @@ void Tables::init() {
              return deepness_[left] > deepness_[right];
          });
 
+    // Set up the slides from the red edge onto the red base
+    edge_slides_.fill(0);
+    for (uint y=0; y < Y; ++y)
+        for (uint x=0; x < X; ++x) {
+            Coord const pos{x, y};
+            if (!edge_red_[pos]) continue;
+            EdgeSlides edge_slides = edge_slides_out(parity(pos));
+            auto targets = slide_targets(pos);
+            for (uint r = 0; r < RULES; ++r, targets.next()) {
+                auto const target = targets.current();
+                // Use | since several targets can have the same parity
+                if (base_red_[target])
+                    edge_slides |= edge_slides_in(parity(target));
+            }
+            edge_slides_[pos] = edge_slides;
+        }
+
     min_nr_moves_ = start_.min_nr_moves();
 }
 
@@ -2883,12 +2900,14 @@ int Board::min_nr_moves(bool blue_to_move) const {
     int off_base_from = 0;
     ParityCount parity_count_from = tables.parity_count();
     int edge_count_from = 0;
+    EdgeSlides edge_slides_from = 0;
 
     for (auto const b: blue()) {
         --parity_count_from[b.parity()];
         if (b.base_red()) continue;
         ++off_base_from;
         edge_count_from += b.edge_red();
+        edge_slides_from += b.edge_slides();
         Ndistance_red |= b.Ndistance_base_red();
         for (auto const r: red())
             Ndistance_army |= tables.Ndistance(r, b);
@@ -2906,7 +2925,8 @@ int Board::min_nr_moves(bool blue_to_move) const {
         cout << "Off base=" << off_base_from << "\n";
     }
     int pre_moves = min((distance_army + blue_to_move) / 2, distance_red);
-    int blue_moves = pre_moves + max(slides-pre_moves-edge_count_from, 0) + off_base_from;
+    int extra_moves = min_extra_moves(parity_count_from, edge_slides_from, edge_count_from);
+    int blue_moves = max(pre_moves, extra_moves) + off_base_from;
     int needed_moves = 2*blue_moves - blue_to_move;
     return needed_moves;
 }
