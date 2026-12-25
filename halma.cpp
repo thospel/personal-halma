@@ -2330,6 +2330,31 @@ void Tables::init() {
     for (auto const r: red)
         ++parity_count_[parity(r)];
 
+    // Consider each slide onto the red base as a step from the parity of its
+    // start to the parity of its target. A group of such slides can only leave
+    // all parity counts unchanged if these steps contain a cycle
+    array<array<bool, 4>, 4> parity_step{};
+    for (uint y=0; y < Y; ++y)
+        for (uint x=0; x < X; ++x) {
+            Coord const pos{x, y};
+            if (base_red_[pos]) continue;
+            auto targets = slide_targets(pos);
+            for (uint r = 0; r < RULES; ++r, targets.next()) {
+                auto const target = targets.current();
+                if (base_red_[target])
+                    parity_step[parity(pos)][parity(target)] = true;
+            }
+        }
+    // Transitive closure
+    for (uint via=0; via<4; ++via)
+        for (uint from=0; from<4; ++from)
+            for (uint to=0; to<4; ++to)
+                if (parity_step[from][via] && parity_step[via][to])
+                    parity_step[from][to] = true;
+    slides_can_cancel_ = false;
+    for (uint p=0; p<4; ++p)
+        if (parity_step[p][p]) slides_can_cancel_ = true;
+
     deep_red_.fill(0);
     shallow_red_.fill(0);
     deepness_.fill(2);
