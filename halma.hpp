@@ -2472,6 +2472,15 @@ class Tables {
     inline uint8_t shallow_red(Coord const pos) const FUNCTIONAL {
         return shallow_red_[pos];
     }
+    // Bitmask with one bit for a position on the red base, 0 for other positions
+    inline uint32_t red_bit(Coord const pos) const FUNCTIONAL {
+        return red_bit_[pos];
+    }
+    // filled is the set of red base positions (as red_bit() values) that
+    // already contain a blue soldier that will never move again.
+    // Returns true if some other position on the red base cannot be reached
+    // anymore from outside the red base, not even with ideal jumpees.
+    inline bool red_base_blocked(uint32_t filled) const PURE;
     inline uint8_t deepness(Coord const pos) const FUNCTIONAL {
         return deepness_[pos];
     }
@@ -2605,6 +2614,11 @@ class Tables {
     BoardTable<uint8_t> deep_red_;
     BoardTable<uint8_t> shallow_red_;
     BoardTable<uint8_t> deepness_;
+    BoardTable<uint32_t> red_bit_;
+    // For each red base position (indexed by bit number in red_bit_) the red
+    // base positions that are one jump away
+    array<uint32_t, 32> red_jumps_;
+    uint32_t red_bits_deep_;
     BoardTable<uint8_t> nr_slide_jumps_red_;
     BoardTable< int8_t> progress_;
     BoardTable< int8_t> progress0_;
@@ -2625,6 +2639,27 @@ class Tables {
 };
 
 extern Tables tables;
+
+bool Tables::red_base_blocked(uint32_t filled) const {
+    // Shallow positions can be entered directly. Deep positions can only be
+    // entered by a jump from another position on the red base that is not filled
+    uint32_t todo = red_bits_deep_ & ~filled;
+    uint32_t reachable = ~(red_bits_deep_ | filled);
+    while (todo) {
+        uint32_t next = todo;
+        for (uint32_t bits = todo; bits; bits &= bits-1) {
+            uint i = __builtin_ctz(bits);
+            if (red_jumps_[i] & reachable) {
+                uint32_t bit = static_cast<uint32_t>(1) << i;
+                reachable |= bit;
+                next      &= ~bit;
+            }
+        }
+        if (next == todo) return true;
+        todo = next;
+    }
+    return false;
+}
 
 Parity Coord::parity() const {
     return tables.parity(*this);
