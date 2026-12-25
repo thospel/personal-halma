@@ -168,8 +168,10 @@ Statistics NAME(uint thid,
             }
         }
 #else // BLUE_TO_MOVE
+        // Number of deep red positions that do not contain a blue soldier
+        // If this is 0 no red soldier is stuck deep inside the red base
         uint non_blue = tables.nr_deep_red();
-        if (blue_jump_only) {
+        if (blue_base_only) {
             int i = non_blue;
             while (--i >= 0) {
                 Coord const pos = tables.deep_red_base(i);
