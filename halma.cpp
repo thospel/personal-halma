@@ -2292,6 +2292,35 @@ void Tables::init() {
             throw_logic("Asymmetric bases not supported (yet)");
     }
 
+    // Set up the lines a soldier has to cross to reach the red base
+    uint min_x = X, min_y = Y, min_diagonal = X+Y;
+    for (auto const r: red) {
+        min_x = min(min_x, r.x());
+        min_y = min(min_y, r.y());
+        min_diagonal = min(min_diagonal, r.x() + r.y());
+    }
+    lines_.fill(0);
+    lines_needed_.fill(0);
+    for (uint y=0; y < Y; ++y)
+        for (uint x=0; x < X; ++x) {
+            Coord const pos{x, y};
+            Lines lines =
+                static_cast<Lines>(1) << x |
+                static_cast<Lines>(1) << (LINES_ROW + y);
+            Lines needed = 0;
+            for (uint i=x+1; i<min_x; i += 2)
+                needed |= static_cast<Lines>(1) << i;
+            for (uint i=y+1; i<min_y; i += 2)
+                needed |= static_cast<Lines>(1) << (LINES_ROW + i);
+            if (RULES != 8) {
+                lines |= static_cast<Lines>(1) << (LINES_DIAGONAL + x+y);
+                for (uint i=x+y+1; i<min_diagonal; i += 2)
+                    needed |= static_cast<Lines>(1) << (LINES_DIAGONAL + i);
+            }
+            lines_[pos] = lines;
+            lines_needed_[pos] = needed;
+        }
+
     // Set up edge, distance and parity tables
     for (uint y=0; y < Y; ++y) {
 #if !__BMI2__

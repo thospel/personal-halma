@@ -337,6 +337,15 @@ Statistics NAME(uint thid,
                 }
 #endif // BLUE_TO_MOVE
 
+                // Lines with a jumpee, not counting the soldier that moves
+                Lines lines_rest = 0;
+                if (available_moves <= off_base_from*2+3) {
+                    for (auto const pos: BLUE_TO_MOVE ? red : blue)
+                        lines_rest |= pos.lines();
+                    for (uint i=0; i<ARMY; ++i)
+                        if (i != a) lines_rest |= army[i].lines();
+                }
+
                 // Jumps
                 int nr_reachable = 1;
                 if (BLUE_TO_MOVE && blue_jump_only && soldier.base_red()) {
@@ -519,6 +528,23 @@ Statistics NAME(uint thid,
                         }
 #if BLUE_TO_MOVE
                         if (available_moves <= off*2+1) {
+                            // From here on every blue move must enter the base
+                            Lines const lines = lines_rest | val.lines();
+                            JumpeeCount jumpee_count;
+                            for (uint i=0; i<ARMY; ++i)
+                                if (i != a && !army[i].base_red())
+                                    jumpee_count.add(army[i].lines_needed() & ~lines);
+                            if (!val.base_red())
+                                jumpee_count.add(val.lines_needed() & ~lines);
+                            if (!jumpee_count.possible(off, 1)) {
+                                if (VERBOSE) {
+                                    logger << "   Move " << soldier << " to " << val << "\n";
+                                    logger << "   Prune not enough jumpees\n";
+                                    logger.flush();
+                                }
+                                continue;
+                            }
+
                             if (red_empty + soldier.shallow_red() - val.shallow_red() == 0) {
                                 // The shallow red base is full. Can any red
                                 // soldier leave in such a way that blue is able
@@ -641,6 +667,22 @@ Statistics NAME(uint thid,
                             --non_blue_count[tables.deepness(ssoldier)][ssoldier.parity()];
                         }
 #else  // BLUE_TO_MOVE
+                        if (blue_base_only) {
+                            // From here on every blue move must enter the base
+                            Lines const lines = lines_rest | val.lines();
+                            JumpeeCount jumpee_count;
+                            for (auto const b: blue)
+                                if (!b.base_red())
+                                    jumpee_count.add(b.lines_needed() & ~lines);
+                            if (!jumpee_count.possible(off_base_from, 0)) {
+                                if (VERBOSE) {
+                                    logger << "   Move " << soldier << " to " << val << "\n";
+                                    logger << "   Prune not enough jumpees\n";
+                                    logger.flush();
+                                }
+                                continue;
+                            }
+                        }
                         if (blue_base_only) {
                             uint r_top = red_top;
 
