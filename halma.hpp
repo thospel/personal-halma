@@ -2428,6 +2428,12 @@ class Tables {
     inline uint medium_red() const FUNCTIONAL {
         return medium_red_;
     }
+    // True if several blue soldiers can slide from outside the red base onto
+    // the red base in such a way that together they leave the number of
+    // soldiers on each parity unchanged
+    inline bool slides_can_cancel() const FUNCTIONAL {
+        return slides_can_cancel_;
+    }
 #if __BMI2__
     inline Parity parity(Coord const pos) const PURE {
         // The intrinsics version seems to have the exact same speed as a
@@ -2553,6 +2559,7 @@ class Tables {
     uint min_nr_moves_;
     uint nr_deep_red_;
     uint medium_red_;
+    bool slides_can_cancel_;
     Board start_;
     Army deep_red_base_;
 };
