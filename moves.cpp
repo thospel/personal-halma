@@ -154,6 +154,7 @@ Statistics NAME(uint thid,
 
 #if BLUE_TO_MOVE
         array<ParityCount, 3> non_blue_count;
+        uint32_t red_filled_from = 0;
         if (available_moves <= off_base_from*2+3) {
             non_blue_count[0].fill(0);
             non_blue_count[1].fill(0);
@@ -165,6 +166,11 @@ Statistics NAME(uint thid,
             for (uint i=tables.medium_red(); i<ARMY; ++i) {
                 Coord const pos = tables.deep_red_base(i);
                 non_blue_count[1][pos.parity()] += image_normal.get(pos) != BLUE;
+            }
+            for (uint i=0; i<ARMY; ++i) {
+                Coord const pos = tables.deep_red_base(i);
+                if (image_normal.get(pos) == BLUE)
+                    red_filled_from |= tables.red_bit(pos);
             }
         }
 #else // BLUE_TO_MOVE
@@ -639,6 +645,21 @@ Statistics NAME(uint thid,
                             }
                             ++non_blue_count[tables.deepness(sval)][sval.parity()];
                             --non_blue_count[tables.deepness(ssoldier)][ssoldier.parity()];
+
+                            // Blue soldiers on the red base will not move
+                            // anymore. Make sure they don't cut off a position
+                            // that still has to be filled
+                            uint32_t const red_filled =
+                                (red_filled_from & ~tables.red_bit(ssoldier)) |
+                                tables.red_bit(sval);
+                            if (tables.red_base_blocked(red_filled)) {
+                                if (VERBOSE) {
+                                    logger << "   Move " << soldier << " to " << val << "\n";
+                                    logger << "   Prune red base position is cut off\n";
+                                    logger.flush();
+                                }
+                                continue;
+                            }
                         }
 #else  // BLUE_TO_MOVE
                         if (blue_base_only) {

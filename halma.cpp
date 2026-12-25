@@ -2397,6 +2397,24 @@ void Tables::init() {
         }
     }
     if (nr_deep_red_ != shallow_red) throw_logic("Inconsistent deep_red_base");
+
+    // Set up the jumps between red base positions
+    if (ARMY > static_cast<uint>(std::numeric_limits<uint32_t>::digits))
+        throw_logic("Red base does not fit in a bitmask");
+    red_bit_.fill(0);
+    for (uint i=0; i<ARMY; ++i)
+        red_bit_[red[i]] = static_cast<uint32_t>(1) << i;
+    red_jumps_.fill(0);
+    red_bits_deep_ = 0;
+    for (uint i=0; i<ARMY; ++i) {
+        if (deep_red_[red[i]]) red_bits_deep_ |= red_bit_[red[i]];
+        auto targets = jump_targets(red[i]);
+        for (uint r = 0; r < RULES; ++r, targets.next()) {
+            auto const target = targets.current();
+            if (target != red[i]) red_jumps_[i] |= red_bit_[target];
+        }
+    }
+
     medium_red_ = ARMY;
     for (uint i=0; i<nr_deep_red_; ++i) {
         Coord pos = deep_red_base_[i];
