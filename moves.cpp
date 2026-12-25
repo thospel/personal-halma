@@ -128,11 +128,13 @@ Statistics NAME(uint thid,
         Nbits Ndistance_red = tables.Ninfinity();
         int off_base_from = ARMY;
         int edge_count_from = 0;
+        EdgeSlides edge_slides_from = 0;
         ParityCount parity_blue = tables.parity_count();
         for (auto const b: bZ) {
             --parity_blue[b.parity()];
             off_base_from -= b.base_red();
             edge_count_from += b.edge_red();
+            edge_slides_from += b.edge_slides();
             // No need to check for !b.base_red() since Ndistance_base_red()
             // has ignoring soldiers on the red base builtin
             Ndistance_red |= b.Ndistance_base_red();
@@ -145,8 +147,11 @@ Statistics NAME(uint thid,
             parity_blue[1],
             parity_blue[3],
         }};
+        EdgeSlides const edge_slides_from_symmetric = edge_slides_symmetric(edge_slides_from);
 #endif // BLUE_TO_MOVE
         int const slides = min_slides(parity_blue);
+        // Not influenced by symmetry
+        int const extra_moves_from = min_extra_moves(parity_blue, edge_slides_from, edge_count_from);
         // All blue moves must now be from off base to on_base:
         bool const blue_base_only = available_moves <= off_base_from*2;
         // All blue moves must now be jumps from off base to on_base:
@@ -202,6 +207,8 @@ Statistics NAME(uint thid,
 #if BLUE_TO_MOVE
             ParityCount const& parity_count_from =
                 symmetry ? parity_blue_symmetric : parity_blue;
+            EdgeSlides const edge_slides_army =
+                symmetry ? edge_slides_from_symmetric : edge_slides_from;
             ArmyMapper const& mapper =
                 symmetry ? b_mapper.symmetric() : b_mapper.normal();
 #else  // BLUE_TO_MOVE
@@ -235,7 +242,7 @@ Statistics NAME(uint thid,
                 logger << "  Off base=" << off_base_from << "\n" << flush;
             }
             int pre_moves = min((distance_army + BLUE_TO_MOVE) / 2, distance_red);
-            int blue_moves = pre_moves + max(slides-pre_moves-edge_count_from, 0) + off_base_from;
+            int blue_moves = max(pre_moves, extra_moves_from) + off_base_from;
             int needed_moves = 2*blue_moves - BLUE_TO_MOVE;
             if (VERBOSE)
                 logger << "  Needed moves=" << static_cast<int>(needed_moves) << "\n" << flush;
@@ -319,6 +326,7 @@ Statistics NAME(uint thid,
                 ++parity_count[soldier.parity()];
                 auto edge_count = edge_count_from;
                 edge_count -= soldier.edge_red();
+                EdgeSlides const edge_slides_rest = edge_slides_army - soldier.edge_slides();
 #else
                 uint red_top = 0;
                 if (blue_base_only) {
@@ -466,7 +474,8 @@ Statistics NAME(uint thid,
                         int const pre_moves = min(distance_army / 2, distance_red);
                         --parity_c[val.parity()];
                         int const slides = min_slides(parity_c);
-                        int blue_moves = pre_moves + max(slides-pre_moves-edge_c, 0) + off;
+                        int const extra_moves = min_extra_moves(parity_c, edge_slides_rest + val.edge_slides(), edge_c);
+                        int blue_moves = max(pre_moves, extra_moves) + off;
                         needed_moves = 2*blue_moves;
 #else // BLUE_TO_MOVE
 # if BACKTRACK
@@ -506,7 +515,7 @@ Statistics NAME(uint thid,
                         }
                         int distance_army = __builtin_clz(Ndistance_a);
                         int pre_moves = min((distance_army + 1) / 2, distance_red);
-                        int blue_moves = pre_moves + max(slides-pre_moves-edge_count_from, 0) + off_base_from;
+                        int blue_moves = max(pre_moves, extra_moves_from) + off_base_from;
                         needed_moves = 2*blue_moves - 1;
 #endif // BLUE_TO_MOVE
                         if (needed_moves >= available_moves) {

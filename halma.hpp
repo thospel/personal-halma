@@ -221,6 +221,61 @@ int min_slides(ParityCount const& parity_count) {
     return slides;
 }
 
+// Describes the slides from the red edge onto the red base that are available
+// to a group of blue soldiers. It consists of 8 counters of 8 bits:
+//   counter p   (p = 0..3): number of soldiers on the red edge that can slide
+//                           to a position with parity p on the red base
+//   counter 4+p (p = 0..3): number of soldiers on the red edge that are
+//                           themselves on a position with parity p
+// The value for a group is the sum of the values of its soldiers
+using EdgeSlides = uint64_t;
+
+inline EdgeSlides edge_slides_in(Parity parity) FUNCTIONAL;
+EdgeSlides edge_slides_in(Parity parity) {
+    return static_cast<EdgeSlides>(1) << 8*parity;
+}
+inline EdgeSlides edge_slides_out(Parity parity) FUNCTIONAL;
+EdgeSlides edge_slides_out(Parity parity) {
+    return static_cast<EdgeSlides>(1) << 8*(4+parity);
+}
+// Mirroring over the NW-SE diagonal exchanges parity 1 and parity 2
+inline EdgeSlides edge_slides_symmetric(EdgeSlides edge_slides) FUNCTIONAL;
+EdgeSlides edge_slides_symmetric(EdgeSlides edge_slides) {
+    return
+        (edge_slides & UINT64_C(0xff0000ffff0000ff)) |
+        (edge_slides & UINT64_C(0x0000ff000000ff00)) << 8 |
+        (edge_slides & UINT64_C(0x00ff000000ff0000)) >> 8;
+}
+
+// Lower bound on the number of blue moves that do not go from off base to on
+// the red base.
+// parity_count is the number of red base positions of each parity minus the
+// number of blue soldiers of that parity. Only slides change the parity of a
+// soldier. A soldier that changes parity without needing such an extra move
+// must be on the red edge now and do nothing except slide onto the red base.
+// So:
+//  - slides - edge_count: all soldiers on the edge fix some parity
+//  - in:  a parity that needs more soldiers can only get them for free from
+//         soldiers on the edge that can slide to a position of that parity
+//  - out: a parity that has too many soldiers can only lose them for free from
+//         soldiers on the edge that are on that parity
+// Can return a negative value
+inline int min_extra_moves(ParityCount const& parity_count, EdgeSlides edge_slides, int edge_count) PURE;
+int min_extra_moves(ParityCount const& parity_count, EdgeSlides edge_slides, int edge_count) {
+    int slides = 0;
+    int in  = 0;
+    int out = 0;
+    for (int p=0; p<4; ++p) {
+        int const deficit = parity_count[p];
+        int const slides_in  = edge_slides >> 8*p     & 0xff;
+        int const slides_out = edge_slides >> 8*(4+p) & 0xff;
+        slides += max(deficit, 0);
+        in     += max( deficit - slides_in,  0);
+        out    += max(-deficit - slides_out, 0);
+    }
+    return max(slides - edge_count, max(in, out));
+}
+
 class Coords;
 class Coord;
 using Offsets = array<Coord, 8>;
@@ -251,6 +306,7 @@ class Coord {
     inline uint8_t base_blue() const PURE;
     inline uint8_t base_red() const PURE;
     inline uint8_t edge_red() const PURE;
+    inline EdgeSlides edge_slides() const PURE;
     inline uint8_t deep_red() const PURE;
     inline uint8_t shallow_red() const PURE;
     inline uint8_t deepness() const PURE;
@@ -2407,6 +2463,9 @@ class Tables {
     inline uint8_t edge_red(Coord const pos) const FUNCTIONAL {
         return edge_red_[pos];
     }
+    inline EdgeSlides edge_slides(Coord const pos) const FUNCTIONAL {
+        return edge_slides_[pos];
+    }
     inline uint8_t deep_red(Coord const pos) const FUNCTIONAL {
         return deep_red_[pos];
     }
@@ -2536,6 +2595,7 @@ class Tables {
     BoardTable<uint8_t> base_blue_;
     BoardTable<uint8_t> base_red_;
     BoardTable<uint8_t> edge_red_;
+    BoardTable<EdgeSlides> edge_slides_;
     BoardTable<uint8_t> deep_red_;
     BoardTable<uint8_t> shallow_red_;
     BoardTable<uint8_t> deepness_;
@@ -2573,6 +2633,10 @@ uint8_t Coord::base_red() const {
 
 uint8_t Coord::edge_red() const {
     return tables.edge_red(*this);
+}
+
+EdgeSlides Coord::edge_slides() const {
+    return tables.edge_slides(*this);
 }
 
 uint8_t Coord::deep_red() const {
