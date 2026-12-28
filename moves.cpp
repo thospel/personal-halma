@@ -563,6 +563,14 @@ Statistics NAME(uint thid,
                                 }
                                 continue;
                             }
+                            if (!next_entry.red_to_move(blue, red, a, val)) {
+                                if (VERBOSE) {
+                                    logger << "   Move " << soldier << " to " << val << "\n";
+                                    logger << "   Prune no blue soldier can enter in time\n";
+                                    logger.flush();
+                                }
+                                continue;
+                            }
 
                             if (red_empty + soldier.shallow_red() - val.shallow_red() == 0) {
                                 // The shallow red base is full. Can any red
@@ -712,6 +720,15 @@ Statistics NAME(uint thid,
                                 if (VERBOSE) {
                                     logger << "   Move " << soldier << " to " << val << "\n";
                                     logger << "   Prune not enough jumpees\n";
+                                    logger.flush();
+                                }
+                                continue;
+                            }
+                            if (off_base_from > 1 &&
+                                !next_entry.blue_to_move(blue, red, a, val)) {
+                                if (VERBOSE) {
+                                    logger << "   Move " << soldier << " to " << val << "\n";
+                                    logger << "   Prune no blue soldier can enter in time\n";
                                     logger.flush();
                                 }
                                 continue;

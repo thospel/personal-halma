@@ -2727,6 +2727,206 @@ void Tables::svg_progress0(Svg& svg) {
 
 Tables tables;
 
+void NextEntry::init() {
+    *this = NextEntry{};
+    for (uint y=0; y < Y; ++y)
+        for (uint x=0; x < X; ++x) {
+            Coord const pos{x, y};
+            board_.set(pos);
+            if (pos.base_red()) red_base_.set(pos);
+            column_[x].set(pos);
+            row_[y].set(pos);
+            diagonal_[x+y].set(pos);
+        }
+}
+
+PosSet NextEntry::jumps(PosSet const& set, PosSet const& occupied) const {
+    PosSet result =
+        (set.shift< 2, 0>() & occupied.shift< 1, 0>()) |
+        (set.shift<-2, 0>() & occupied.shift<-1, 0>()) |
+        (set.shift< 0, 2>() & occupied.shift< 0, 1>()) |
+        (set.shift< 0,-2>() & occupied.shift< 0,-1>());
+    if (RULES >= 6)
+        result = result |
+            (set.shift< 2,-2>() & occupied.shift< 1,-1>()) |
+            (set.shift<-2, 2>() & occupied.shift<-1, 1>());
+    if (RULES == 8)
+        result = result |
+            (set.shift< 2, 2>() & occupied.shift< 1, 1>()) |
+            (set.shift<-2,-2>() & occupied.shift<-1,-1>());
+    return result & board_;
+}
+
+PosSet NextEntry::slides(PosSet const& set) const {
+    PosSet result =
+        set.shift<1, 0>() | set.shift<-1, 0>() |
+        set.shift<0, 1>() | set.shift< 0,-1>();
+    if (RULES >= 6)
+        result = result | set.shift<1,-1>() | set.shift<-1, 1>();
+    if (RULES == 8)
+        result = result | set.shift<1, 1>() | set.shift<-1,-1>();
+    return result & board_;
+}
+
+PosSet NextEntry::reachable(PosSet set, PosSet const& occupied, PosSet const& land) const {
+    while (true) {
+        PosSet const added = (jumps(set, occupied) & land) - set;
+        if (added.empty()) return set;
+        set = set | added;
+    }
+}
+
+PosSet NextEntry::connections(PosSet const& from, PosSet const& to) const {
+    PosSet result =
+        (from.shift< 1, 0>() & to.shift<-1, 0>()) |
+        (from.shift<-1, 0>() & to.shift< 1, 0>()) |
+        (from.shift< 0, 1>() & to.shift< 0,-1>()) |
+        (from.shift< 0,-1>() & to.shift< 0, 1>());
+    if (RULES == 6)
+        result = result |
+            (from.shift< 1,-1>() & to.shift<-1, 1>()) |
+            (from.shift<-1, 1>() & to.shift< 1,-1>());
+    if (RULES == 8)
+        // A soldier can jump over the same jumpee along both diagonals during
+        // one move. So any two corners can be connected
+        result = result |
+            ((from.shift<1, 1>() | from.shift<1,-1>() | from.shift<-1, 1>() | from.shift<-1,-1>()) &
+             (  to.shift<1, 1>() |   to.shift<1,-1>() |   to.shift<-1, 1>() |   to.shift<-1,-1>()));
+    return result & board_;
+}
+
+bool NextEntry::red_possible(Position const& position, Lines const* missing, uint nr, uint red_on_base) const {
+    // How many soldiers need how many extra jumpees
+    array<uint8_t, 17> count;
+    array<uint8_t, MAX_ARMY> needed;
+    count.fill(0);
+    for (uint i=0; i<nr; ++i) {
+        needed[i] = missing[i] ? missing_jumpees(missing[i]) : 0;
+        ++count[needed[i]];
+    }
+
+    // Positions where the new jumpee is in time for every soldier
+    PosSet targets = position.empty;
+    bool urgent = false;
+    for (uint n=0, sum=0; sum < nr; sum += count[n], ++n) {
+        if (n <= sum || !count[n]) continue;
+        // One of the soldiers that need n jumpees must enter after at most
+        // sum+1 red moves
+        if (n > sum+1) return false;
+        // So each of these red moves must add a jumpee for that soldier
+        urgent = true;
+        PosSet useful;
+        for (uint i=0; i<nr; ++i) {
+            if (needed[i] != n) continue;
+            PosSet useful_soldier = board_;
+            auto const restrict_to = [&useful_soldier, n](uint lines, PosSet const* sets) {
+                if (static_cast<uint>(__builtin_popcount(lines)) != n) return;
+                PosSet all;
+                for (; lines; lines &= lines-1)
+                    all = all | sets[__builtin_ctz(lines)];
+                useful_soldier = useful_soldier & all;
+            };
+            restrict_to(missing[i]              & 0xffff, &column_[0]);
+            restrict_to(missing[i] >> LINES_ROW & 0xffff, &row_[0]);
+            restrict_to(missing[i] >> LINES_DIAGONAL,     &diagonal_[0]);
+            useful = useful | useful_soldier;
+        }
+        targets = targets & useful;
+        if (targets.empty()) return false;
+    }
+
+    // Red can still leave any position, so only blue soldiers block a jump
+    PosSet const land    = board_ - position.blue;
+    PosSet const outside = position.blue - red_base_;
+    PosSet const holes   = red_base_ - position.blue;
+    PosSet const sources = reachable(holes, position.occupied, land);
+    bool const can_enter = !((jumps(sources, position.occupied) | slides(holes)) & outside).empty();
+    if (can_enter) {
+        if (!urgent) return true;
+    } else {
+        // The new jumpee must also open a path to the red base
+        targets = targets & connections(sources, reachable(outside, position.occupied, land));
+        if (targets.empty()) return false;
+    }
+
+    // Can red get there? There are nr red moves left, and every red soldier on
+    // the red base needs one of them to leave
+    PosSet const movers = nr > red_on_base ? position.red : position.red & red_base_;
+    if (!(slides(movers) & targets).empty()) return true;
+    return !(reachable(movers, position.occupied, position.empty) & targets).empty();
+}
+
+bool NextEntry::red_to_move(Army const& blue, Army const& red, uint moved, Coord pos) const {
+    Position position;
+    Lines lines = 0;
+    uint red_on_base = 0;
+    for (auto const r: red) {
+        position.red.set(r);
+        lines |= r.lines();
+        red_on_base += r.base_red();
+    }
+    for (uint i=0; i<ARMY; ++i) {
+        Coord const b = i == moved ? pos : blue[i];
+        position.blue.set(b);
+        lines |= b.lines();
+    }
+    position.occupied = position.blue | position.red;
+    position.empty    = board_ - position.occupied;
+
+    array<Lines, MAX_ARMY> missing;
+    uint nr = 0;
+    for (uint i=0; i<ARMY; ++i) {
+        Coord const b = i == moved ? pos : blue[i];
+        if (!b.base_red()) missing[nr++] = b.lines_needed() & ~lines;
+    }
+    return red_possible(position, &missing[0], nr, red_on_base);
+}
+
+bool NextEntry::blue_to_move(Army const& blue, Army const& red, uint moved, Coord pos) const {
+    PosSet blue_set, red_set;
+    Lines lines_red = 0;
+    uint red_on_base = 0;
+    for (uint i=0; i<ARMY; ++i) {
+        blue_set.set(blue[i]);
+        Coord const r = i == moved ? pos : red[i];
+        red_set.set(r);
+        lines_red   |= r.lines();
+        red_on_base += r.base_red();
+    }
+    PosSet const occupied = blue_set | red_set;
+    PosSet const empty    = board_ - occupied;
+    PosSet const holes    = red_base_ & empty;
+    PosSet const sources  = reachable(holes, occupied, empty);
+    PosSet const entering = jumps(sources, occupied) | slides(holes);
+
+    for (uint i=0; i<ARMY; ++i) {
+        if (blue[i].base_red() || !entering.get(blue[i])) continue;
+
+        // Let this soldier enter. Which hole it takes does not matter: use every
+        // hole as a jumpee without letting it block anything
+        PosSet soldier;
+        soldier.set(blue[i]);
+        Position position;
+        position.blue     = blue_set - soldier;
+        position.red      = red_set;
+        position.occupied = (occupied - soldier) | holes;
+        position.empty    = empty | soldier;
+
+        Lines lines = lines_red;
+        for (uint j=0; j<ARMY; ++j)
+            if (j != i) lines |= blue[j].lines();
+        array<Lines, MAX_ARMY> missing;
+        uint nr = 0;
+        for (uint j=0; j<ARMY; ++j)
+            if (j != i && !blue[j].base_red())
+                missing[nr++] = blue[j].lines_needed() & ~lines;
+        if (red_possible(position, &missing[0], nr, red_on_base)) return true;
+    }
+    return false;
+}
+
+NextEntry next_entry;
+
 size_t BoardSubsetBlue::memory_report() const {
     if (armies_) return allocated();
     return 0;
@@ -4256,6 +4456,7 @@ void my_main(int UNUSED argc, char const* const* argv) {
     if (nr_threads == 0) nr_threads = thread::hardware_concurrency();
 
     tables.init();
+    next_entry.init();
 
     cout << "Time " << time_string() << "\n";
     cout << "Pid: " << PID << "\n";
