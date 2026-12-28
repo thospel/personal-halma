@@ -1778,6 +1778,7 @@ class BoardSubsetBlue: public BoardSubsetBase {
     inline void create(ArmyId size = INITIAL_SIZE) {
         allocated_ = size;
         left_ = 0;
+        sorted_ = 0;
         mallocate(armies_, size);
         // logger << "Create BoardSubsetBlue " << static_cast<void const*>(armies_) << ": size " << size << ", " << left_ << " left\n" << flush;
     }
@@ -1808,8 +1809,12 @@ class BoardSubsetBlue: public BoardSubsetBase {
         }
         return find(join(red_id, symmetry < 0));
     }
-    void sort();
-    void sort_compress();
+    bool full() const PURE { return size() == allocated(); }
+    // Make room for more red armies by dropping duplicates or, if there are only
+    // few of them, by allocating more memory. Returns how many were dropped
+    NOINLINE ArmyId make_room() RESTRICT;
+    // Sort the list and drop duplicates. Returns how many were dropped
+    NOINLINE ArmyId compress() RESTRICT;
     ArmyId example(ArmyId& symmetry) const COLD;
     ArmyId random_example(ArmyId& symmetry) const COLD;
     void print(ostream& os) const;
@@ -1823,6 +1828,9 @@ class BoardSubsetBlue: public BoardSubsetBase {
     bool find(ArmyId id) const PURE;
 
     ArmyId* end()   PURE { return &armies_[size()]; }
+
+    // The first sorted_ entries are sorted and have no duplicates
+    ArmyId sorted_;
 };
 
 void BoardSubsetBlue::insert(ArmyId red_value) {
@@ -1996,8 +2004,9 @@ class BoardSetBlue: public BoardSetBase {
   public:
     BoardSetBlue(bool keep = false, ArmyId size = INITIAL_SIZE);
     ~BoardSetBlue();
-    inline void pre_write(uint n) { std::ignore = n; }
-    inline void post_write() {}
+    inline void pre_write(uint n) { nr_threads_ = n; }
+    // Drop all duplicates
+    void post_write();
     inline void pre_read() { }
     inline void post_read() {}
     void clear(ArmyId size = INITIAL_SIZE);
@@ -2008,7 +2017,7 @@ class BoardSetBlue: public BoardSetBase {
     inline BoardSubsetBlue const* begin() const PURE { return &cat(from()); }
     inline BoardSubsetBlue const* end()   const PURE { return &cat(top_); }
 
-    inline void insert(ArmyId blue_id, ArmyId red_id, int symmetry) {
+    inline void insert(ArmyId blue_id, ArmyId red_id, int symmetry) ALWAYS_INLINE {
         if (CHECK) {
             if (UNLIKELY(blue_id <= 0))
                 throw_logic("blue_id <= 0");
@@ -2021,7 +2030,9 @@ class BoardSetBlue: public BoardSetBase {
             while (blue_id > capacity_) resize();
             while (blue_id >= top_) at(top_++).create();
         }
-        at(blue_id).insert(red_id, symmetry);
+        auto& subset = at(blue_id);
+        if (subset.full()) down_size(subset.make_room());
+        subset.insert(red_id, symmetry);
         ++size_;
     }
     void insert(Board const& board, ArmySet& armies_blue, ArmySet& armies_red) COLD;
@@ -2038,7 +2049,7 @@ class BoardSetBlue: public BoardSetBase {
     bool find(Board const& board, ArmySet const& armies_blue, ArmySet const& armies_red) const PURE COLD;
     NOINLINE Board example(ArmySet const& opponent_armies, ArmySet const& moved_armies, bool blue_moved) const PURE COLD;
     NOINLINE Board random_example(ArmySet const& opponent_armies, ArmySet const& moved_armies, bool blue_moved) const PURE COLD;
-    void sort_compress() { for (auto& subset: *this) subset.sort_compress(); }
+    void compress() { for (auto& subset: *this) down_size(subset.compress()); }
     void print(ostream& os) const;
     size_t memory_report(ostream& os, string const& prefix="") const COLD;
 
@@ -2050,7 +2061,10 @@ class BoardSetBlue: public BoardSetBase {
     BoardSubsetBlue* begin() PURE { return &at(from()); }
     BoardSubsetBlue* end()   PURE { return &at(top_); }
 
+    void compress(atomic<ArmyId>& next);
+
     BoardSubsetBlue* subsets_;
+    uint nr_threads_ = 1;
 };
 
 // Boards after a red move
@@ -2186,11 +2200,8 @@ class BoardSubsetBlueRef: public BoardSubsetRefBase {
     BoardSubsetBlue const& armies() const PURE {
         return static_cast<BoardSubsetBlue const&>(subset_);
     }
-    void sort() {
-        _armies().sort();
-    }
-    void sort_compress() {
-        _armies().sort_compress();
+    void compress() {
+        _armies().compress();
     }
   private:
     BoardSubsetBlue& _armies() PURE {
