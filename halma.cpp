@@ -982,6 +982,11 @@ void BoardSetRed::print(ostream& os) const {
     os << "-----\n";
 }
 
+Image::Image(Army const& blue, Army const& red): Image{} {
+    set(blue, BLUE);
+    set(red,  RED);
+}
+
 string Image::_str(size_t n) const {
     uint const SEP = 3;
     string result;
@@ -1271,6 +1276,47 @@ auto ArmySetSparse::DataArena::SizeArena::allocate() -> DataId {
 
 void ArmySetSparse::DataArena::SizeArena::deallocate(Group* groups, DataId data_id) {
     if (cached() < DATA_ARENA_SIZE) {
+        cache_[cached_++] = data_id;
+        group_id_at(data_id) = GROUP_ID_MAX;
+    } else {
+        free_ -= block_size_;
+        if (data_id != free_) {
+            GroupId top_group_id = group_id_at(free_);
+            if (is_cached(top_group_id)) {
+                for (uint i=0; i<cached(); ++i)
+                    if (cache_[i] == free_) {
+                        cache_[i] = data_id;
+                        goto FOUND;
+                    }
+                throw_logic("Top is free but I don't know why");
+              FOUND:
+                group_id_at(data_id) = GROUP_ID_MAX;
+            } else {
+                groups[top_group_id].data_id() = data_id;
+                char const* RESTRICT from = _data(free_);
+                std::copy(from, from + block_size_, _data(data_id));
+            }
+        }
+        if (free_ < lower_bound_) shrink();
+    }
+}
+
+auto ArmySetSparse::DataArena::SizeArena::allocate(Statistics& stats) -> DataId {
+    stats.armyset_alloc();
+    if (cached()) {
+        stats.armyset_alloc_cached();
+        return cache_[--cached_];
+    }
+    auto old_free = free_;
+    free_ += block_size_;
+    if (free_+ ARMY_PADDING > size()) expand();
+    return old_free;
+}
+
+void ArmySetSparse::DataArena::SizeArena::deallocate(Group* groups, DataId data_id, Statistics& stats) {
+    stats.armyset_dealloc();
+    if (cached() < DATA_ARENA_SIZE) {
+        stats.armyset_dealloc_cached();
         cache_[cached_++] = data_id;
         group_id_at(data_id) = GROUP_ID_MAX;
     } else {
@@ -2790,6 +2836,10 @@ bool BoardSetRed::_insert(ArmyId blue_id, ArmyId red_id, int symmetry) {
     bool result = at(blue_id)._insert(red_id, symmetry);
     size_ += result;
     return result;
+}
+
+BoardSubsetRed const* BoardSetRed::begin() const {
+    return &cat(from());
 }
 
 void BoardSetRed::insert(Board const& board, ArmySet& armies_blue, ArmySet& armies_red) {

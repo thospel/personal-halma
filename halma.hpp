@@ -478,7 +478,7 @@ class alignas(Align) Army {
     // Really only PURE but the value never changes
     static NOINLINE void sort(Coord* RESTRICT base);
     static NOINLINE void _import_symmetric(Coord const* RESTRICT from, Coord* RESTRICT to);
-    static inline void _import(Coord const* RESTRICT from, Coord* RESTRICT to, ArmyId symmetry = 0, bool terminate=false) {
+    static inline void _import(Coord const* RESTRICT from, Coord* RESTRICT to, ArmyId symmetry = 0, bool terminate=false) ALWAYS_INLINE {
         if (symmetry) {
             if (DO_ALIGN) {
                 uint n = ALIGNEDS();
@@ -1245,46 +1245,9 @@ class ArmySetSparse {
                 return old_free;
             }
             inline DataId allocate();
-            inline DataId allocate(Statistics& stats) {
-                stats.armyset_alloc();
-                if (cached()) {
-                    stats.armyset_alloc_cached();
-                    return cache_[--cached_];
-                }
-                auto old_free = free_;
-                free_ += block_size_;
-                if (free_+ ARMY_PADDING > size()) expand();
-                return old_free;
-            }
+            DataId allocate(Statistics& stats);
             inline void deallocate(Group* groups, DataId data_id);
-            inline void deallocate(Group* groups, DataId data_id, Statistics& stats) {
-                stats.armyset_dealloc();
-                if (cached() < DATA_ARENA_SIZE) {
-                    stats.armyset_dealloc_cached();
-                    cache_[cached_++] = data_id;
-                    group_id_at(data_id) = GROUP_ID_MAX;
-                } else {
-                    free_ -= block_size_;
-                    if (data_id != free_) {
-                        GroupId top_group_id = group_id_at(free_);
-                        if (is_cached(top_group_id)) {
-                            for (uint i=0; i<cached(); ++i)
-                                if (cache_[i] == free_) {
-                                    cache_[i] = data_id;
-                                    goto FOUND;
-                                }
-                            throw_logic("Top is free but I don't know why");
-                          FOUND:
-                            group_id_at(data_id) = GROUP_ID_MAX;
-                        } else {
-                            groups[top_group_id].data_id() = data_id;
-                            char const* RESTRICT from = _data(free_);
-                            std::copy(from, from + block_size_, _data(data_id));
-                        }
-                    }
-                    if (free_ < lower_bound_) shrink();
-                }
-            }
+            void deallocate(Group* groups, DataId data_id, Statistics& stats);
             inline size_t check(char const* file, int line) const ALWAYS_INLINE;
             inline void check_data(DataId data_id, GroupId group_id, ArmyId nr_elements, char const* file, int line) const ALWAYS_INLINE;
             size_t memory_report(ostream& os) const COLD;
@@ -1378,7 +1341,7 @@ class ArmySetSparse {
         // cout << "sizeof(Element) = " << sizeof(Element) << ", Element::SIZE = " << Element::SIZE << "\n";
     }
     inline ArmySetSparse();
-    inline ~ArmySetSparse();
+    ~ArmySetSparse();
     inline void _init(size_t size = INITIAL_SIZE);
     inline void lock() {
         // Only lock the groups_ spine (if it is actively being built)
@@ -2062,11 +2025,11 @@ class BoardSetRed: public BoardSetBase {
         return static_cast<BoardSubsetRed const&>(subsets_[id]);
     }
     inline BoardSubsetRed const& at(ArmyId id) const PURE { return cat(id); }
-    inline BoardSubsetRed const* begin() const PURE { return &cat(from()); }
+    BoardSubsetRed const* begin() const PURE;
     inline BoardSubsetRed const* end()   const PURE { return &cat(top_); }
     // Used while backtracking
     void grow(ArmyId size) COLD;
-    inline void insert(ArmyId blue_id, BoardSubsetRedBuilder& builder, Statistics& stats) HOT {
+    inline void insert(ArmyId blue_id, BoardSubsetRedBuilder& builder, Statistics& stats) ALWAYS_INLINE HOT {
         if (CHECK) {
             if (UNLIKELY(blue_id <= 0))
                 throw_logic("red_id <= 0");
@@ -2219,10 +2182,7 @@ class Image {
     inline Image() {
         clear();
     }
-    inline Image(Army const& blue, Army const& red): Image{} {
-        set(blue, BLUE);
-        set(red,  RED);
-    }
+    Image(Army const& blue, Army const& red);
     inline explicit Image(Board const& board): Image{board.blue(), board.red()} {}
     inline explicit Image(Army const& army, Color color = BLUE): Image{} {
         set(army, color);
