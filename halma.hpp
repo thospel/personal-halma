@@ -2366,16 +2366,8 @@ class Svg {
   public:
     static uint const SCALE = 20;
 
-    static string const solution_file(uint nr_moves) {
-        return file("solutions", nr_moves);
-    }
-    static string const attempts_file(uint nr_moves) {
-        return file("attempts", nr_moves);
-    }
-    static string const failures_file(uint nr_moves) {
-        return file("failures", nr_moves);
-    }
     Svg(uint scale = SCALE);
+    ~Svg();
     inline uint scale() const { return scale_; }
     inline uint margin() const { return margin_; }
     void write(time_t start_time, time_t stop_time,
@@ -2388,6 +2380,9 @@ class Svg {
     void board(Board const& board) { board.svg(out_, scale_, margin_); }
     void move(FullMove const& move);
     void html(FullMoves const& full_moves);
+    std::streampos position() { return out_.tellp(); }
+    // Remember the internal table drawn since start for the Markdown report
+    void table_board(std::streampos start, string title) COLD;
     void html_header(uint nr_moves, int tatget_moves, bool terminated = false, bool solved=false);
     void html_footer();
     void header(string const& indent = "    ");
@@ -2398,11 +2393,38 @@ class Svg {
     inline Svg& operator<<(T const& t) ALWAYS_INLINE;
 
   private:
-    static string const file(string const& prefix, uint nr_moves);
+    // Number of boards next to each other in a picture, the width in pixels of
+    // each of these boards and the space around them
+    static uint const PICTURE_COLUMNS = 4;
+    static uint const PICTURE_BOARD = 220;
+    static uint const PICTURE_GAP = 4;
+
+    // A board in a picture with the text below it
+    struct PictureBoard {
+        string svg;         // the elements inside the <svg> of the board
+        string number;      // start of the text, in black
+        string text;        // rest of the text, in the given color
+        string color;
+
+        // Out of line since this is not performance critical
+        PictureBoard(PictureBoard&&) = default;
+        ~PictureBoard();
+    };
+
+    static string md_table(string const& html) COLD;
+    string html_since(std::streampos start) const COLD;
+    void picture(string const& suffix, string const& alt,
+                 std::vector<PictureBoard> const& boards) COLD;
+    static void write_file(string const& name, string const& content) COLD;
 
     uint scale_;
     uint margin_;
-    stringstream out_;
+    stringstream out_;          // HTML report
+    stringstream md_;           // Markdown report
+    string directory_;          // directory of the Markdown report
+    string name_;               // name of the report files without extension
+    std::vector<std::pair<string, string>> pictures_;   // file name and content
+    std::vector<PictureBoard> table_boards_;            // internal tables
 };
 
 template<class T>
