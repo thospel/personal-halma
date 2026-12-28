@@ -1,7 +1,7 @@
 # personal-halma
 
 Halma is a board game in which two players race their pieces to the opposite
-corner of the board, stepping and jumping over other pieces on the way. This
+corner of the board, sliding and jumping over other pieces on the way. This
 program does not play the game against you. It answers a puzzle about it:
 
 > If both players work together, what is the smallest number of moves after which
@@ -11,6 +11,14 @@ For a given board size, number of pieces and set of allowed directions, the
 program finds such a shortest game and shows it move by move. It can also
 establish that no shorter game exists, by exhaustively searching all
 possibilities.
+
+The program is based on the following paper, which asks the same question for
+Chinese Checkers, Halma and related games. It could not have been written without
+it:
+
+> George I. Bell, [The shortest game of Chinese Checkers and related
+> problems](https://arxiv.org/abs/0803.1245), *INTEGERS: Electronic Journal of
+> Combinatorial Number Theory* 9 (2009), #G01.
 
 - [The puzzle](#the-puzzle)
 - [Results so far](#results-so-far)
@@ -34,14 +42,14 @@ by standing where blue can jump over it.
 The players take turns. In one move a player moves one piece of their own
 colour, in one of two ways:
 
-- **Step**: move to a free neighbouring square.
+- **Slide**: move to a free neighbouring square.
 - **Jump**: leap over a neighbouring piece of either colour to the free square
   directly behind it. The same piece may continue with further jumps, and the
   whole chain counts as one move. Pieces that are jumped over stay on the board.
 
-![A step and a chain of two jumps](docs/moves.svg)
+![A slide and a chain of two jumps](docs/moves.svg)
 
-Three rulesets determine the directions in which pieces can step and jump:
+Three rulesets determine the directions in which pieces can slide and jump:
 
 ![Directions of rulesets 4, 6 and 8](docs/directions.svg)
 
@@ -303,7 +311,7 @@ it can find games, but cannot prove that there are none.
 
 | Option | Restriction |
 |---|---|
-| `-s` | Blue may only step if the piece starts in the blue base or ends in the red base. |
+| `-s` | Blue may only slide if the piece starts in the blue base or ends in the red base. |
 | `-j` | Blue may only jump if the piece starts in the blue base or ends in the red base. |
 | `-u` | Red may only move forward, towards the blue corner. |
 | `-z` | A red piece that has reached the blue base may not leave it. |
@@ -317,7 +325,7 @@ it can find games, but cannot prove that there are none.
 About `-b`: a jump always moves a piece by two squares, so it never changes
 whether the piece is in an odd or even column, or in an odd or even row. This
 divides the squares into four groups, and a piece can only change group by
-stepping. With `-b n` the number of red pieces in each group may differ from an
+sliding. With `-b n` the number of red pieces in each group may differ from an
 equal division by at most `n`. The restriction is looser early in the game and
 tightens towards the end.
 
