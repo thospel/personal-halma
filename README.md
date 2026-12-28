@@ -106,25 +106,19 @@ The defaults are a 9x9 board, armies of 10 and ruleset 6.
 
 ## Finding the minimal solution
 
-A minimum M is established in two parts:
+Move counts are tried one at a time, starting at the lower bound that the program
+prints. For each count N the runs have to answer one of two things:
 
-1. **Disprove** every game of fewer than M moves, using only the built-in rules.
-   One run with N = M-1 is enough, because it covers all smaller counts. (With
-   `-P` it does not, and every count has to be disproved separately.)
-2. **Find** a game of M moves. Here any optional rule may be used, since a game
-   that is found is a real game. If nothing is found with optional rules, that
-   proves nothing.
+- **There is a game of N moves.** Any run that finds one shows this, whatever
+  optional rules are on. All smaller counts are already ruled out, so the minimum
+  is N.
+- **There is no game of N moves.** Only a run without optional rules shows this.
+  Then continue with N+1.
 
-```mermaid
-flowchart TD
-    A["Run ./halma without N to get the lower bound L"] --> B["N = L"]
-    B --> C["./halma -A ... N<br/>(no optional rules)"]
-    C -->|no solution| D["N = N + 1"]
-    D --> C
-    C -->|Solution!| E["The minimum is N"]
-```
+### Light configurations
 
-Counting up from the lower bound does both parts at once:
+If every run fits in memory without trouble, run without optional rules and
+count up until a solution appears:
 
     for n in 15 16 17 18 19; do
         ./halma -A -x 6 -a 6 $n
@@ -132,22 +126,36 @@ Counting up from the lower bound does both parts at once:
 
 Here 15 is the lower bound, 15 to 18 print `no solution` and 19 prints
 `Solution!`, so the minimum is 19. `-A` stores the reports in `failures/` and
-`solutions/`. Stop at the first solution: a run with N far above the minimum has
-many spare moves, so little gets pruned and it takes very much longer.
+`solutions/`.
 
-For large configurations, where each run is expensive, start from the other
-side:
+### Heavy configurations
+
+On big boards the run at the minimal count, the one that has a solution, may not
+fit in memory without optional rules.
+
+Starting at the lower bound costs little, since runs a few counts below the
+minimum are quick. So on an unknown big board, run without optional rules from
+the lower bound for as long as the runs are fast. Once a run gets heavy, try
+each count with optimistic (optional) rules first:
 
 ```mermaid
 flowchart TD
-    A["Find some game quickly with optional rules<br/>(-j, -u, -s, -c ...): it has U moves"] --> B["./halma -A ... U-1<br/>(no optional rules)"]
-    B -->|no solution| C["The minimum is U"]
-    B -->|Solution!| D["U = length of the new game"]
+    A["N = first count whose run is heavy"] --> B["Run N with optimistic rules<br/>./halma -A ... -j -u N"]
+    B -->|Solution!| E["The minimum is N"]
+    B -->|no solution: proves nothing| C["Run N without optional rules<br/>./halma -A ... N"]
+    C -->|Solution!| E
+    C -->|no solution: N is ruled out| D["N = N + 1"]
     D --> B
 ```
 
-For example `./halma -x 6 -a 6 -j 19` finds a game with blue jumps restricted,
-and `./halma -A -x 6 -a 6 18` then proves that 19 is minimal.
+The optimistic run is much cheaper, and when it finds a game the expensive run at
+that count is not needed. Which optional rules to use (see [Options](#options))
+is a trade-off: more rules save more memory, but are more likely to lose every
+game of N moves.
+
+Do not test a count far above the minimum: such a run has many spare moves, so
+little gets pruned and it takes very much longer. With `-P` passing is not
+allowed, so a count without a solution does not rule out the smaller ones.
 
 ## Monitoring a running search
 
