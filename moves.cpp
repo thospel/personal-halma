@@ -191,24 +191,12 @@ Statistics NAME(uint thid,
                 non_blue -= image_normal.get(pos) == BLUE;
             }
         }
-# if BACKTRACK
-        subset_from.sort_compress();
-# else // BACKTRACK
-        subset_from.sort();
-        ArmyId red_value_previous = 0;
-# endif // BACKTRACK
+        subset_from.compress();
 #endif // BLUE_TO_MOVE
         auto const& red_armies = subset_from.armies();
         for (auto const red_value: red_armies) {
 #if !BLUE_TO_MOVE
-# if BACKTRACK
-            // We already did a sort_compress() so no duplicates
             stats.boardset_unique();
-# else // BACKTRACK
-            if (red_value == red_value_previous) continue;
-            stats.boardset_unique();
-            red_value_previous = red_value;
-# endif // BACKTRACK
 #endif // !BLUE_TO_MOVE
             ArmyId red_id;
             auto const symmetry = BoardSubsetBlue::split(red_value, red_id);

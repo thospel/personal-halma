@@ -628,20 +628,49 @@ void BoardSubsetBlue::resize() {
     allocated_ = new_size;
 }
 
-void BoardSubsetBlue::sort() {
-    lib_sort(begin(), end());
+ArmyId BoardSubsetBlue::make_room() {
+    // Sorting a small list costs more time than the memory is worth
+    ArmyId const MIN_SORT = 256;
+
+    ArmyId const dropped = size() >= MIN_SORT ? compress() : 0;
+    // Keep a quarter of the memory free, so that the list is not full again soon
+    if (size() > allocated() - allocated() / 4) resize();
+    return dropped;
 }
 
-void BoardSubsetBlue::sort_compress() {
-    lib_sort(begin(), end());
-    ArmyId red_value_previous = 0;
-    ArmyId* to = begin();
-    for (ArmyId red_value: *this) {
-        if (red_value == red_value_previous) continue;
-        *to++ = red_value_previous = red_value;
+ArmyId BoardSubsetBlue::compress() {
+    if (sorted_ == size()) return 0;
+
+    ArmyId const old_size = size();
+    // Only the entries that were added since the last compress() are not sorted
+    ArmyId* const added = begin() + sorted_;
+    lib_sort(added, end());
+    ArmyId* const added_end = std::unique(added, end());
+
+    if (sorted_ == 0 || added[-1] < added[0])
+        left_ = added_end - begin();
+    else {
+        // Merge. The result can never overtake the part of added that still has
+        // to be read
+        static thread_local vector<ArmyId> sorted;
+        sorted.assign(begin(), added);
+        ArmyId const* from1 = sorted.data();
+        ArmyId const* const end1 = from1 + sorted.size();
+        ArmyId const* from2 = added;
+        ArmyId* to = begin();
+        while (from1 < end1 && from2 < added_end) {
+            ArmyId const value1 = *from1;
+            ArmyId const value2 = *from2;
+            *to++ = min(value1, value2);
+            from1 += value1 <= value2;
+            from2 += value2 <= value1;
+        }
+        to = std::copy(from1, end1, to);
+        to = std::copy(from2, static_cast<ArmyId const*>(added_end), to);
+        left_ = to - begin();
     }
-    left_ = to - begin();
-    munneeded(to, allocated() - size());
+    sorted_ = size();
+    return old_size - size();
 }
 
 ArmyId BoardSubsetBlue::example(ArmyId& symmetry) const {
@@ -885,6 +914,28 @@ void BoardSetBlue::clear(ArmyId size) {
     cremallocate(subsets_, capacity(), size);
     --subsets_;
     capacity_ = size;
+}
+
+void BoardSetBlue::compress(atomic<ArmyId>& next) {
+    // Take many lists at a time since most of them are short
+    ArmyId const STEP = 256;
+    size_t dropped = 0;
+    while (true) {
+        ArmyId i = next.fetch_add(STEP);
+        if (i >= top_) break;
+        ArmyId const end = min(top_-i, STEP) + i;
+        for (; i < end; ++i) dropped += at(i).compress();
+    }
+    size_ -= dropped;
+}
+
+void BoardSetBlue::post_write() {
+    atomic<ArmyId> next{from()};
+    vector<future<void>> results;
+    for (uint i=1; i < nr_threads_; ++i)
+        results.emplace_back(async(launch::async, [this, &next] { compress(next); }));
+    compress(next);
+    for (auto& result: results) result.get();
 }
 
 void BoardSetBlue::print(ostream& os) const {
@@ -3942,7 +3993,7 @@ void play(bool print_moves) {
             --nr_moves;
             board.do_move(move);
             army_set[2].convert_hash();
-            blue_boards.sort_compress();
+            blue_boards.compress();
             if (blue_boards.find(board, army_set[2], army_set[1])) {
                 cout << "Good\n";
             } else {
@@ -4336,7 +4387,7 @@ void backtrack(Board const& board, uint nr_moves, uint solution_moves,
         }
         cout << stats << flush;
     }
-    boardset_pairs.blue(1).sort_compress();
+    boardset_pairs.blue(1).compress();
 
     auto stop_backtrack = chrono::steady_clock::now();
     duration = chrono::duration_cast<Sec>(stop_backtrack-start_backtrack).count();
