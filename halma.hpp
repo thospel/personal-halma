@@ -2656,6 +2656,95 @@ class Tables {
 
 extern Tables tables;
 
+// Set of board positions, one bitmask of columns per row
+class PosSet {
+  public:
+    PosSet(): rows_{} {}
+    inline void set(Coord const pos) { rows_[pos.y()] |= 1 << pos.x(); }
+    inline bool get(Coord const pos) const {
+        return rows_[pos.y()] >> pos.x() & 1;
+    }
+    inline bool empty() const {
+        auto const parts = reinterpret_cast<Parts>(rows_);
+        return !(parts[0] | parts[1] | parts[2] | parts[3]);
+    }
+    inline PosSet operator|(PosSet const& set) const { return PosSet{rows_ | set.rows_}; }
+    inline PosSet operator&(PosSet const& set) const { return PosSet{rows_ & set.rows_}; }
+    // Positions that are in this set but not in the other set
+    inline PosSet operator-(PosSet const& set) const { return PosSet{rows_ & ~set.rows_}; }
+    // All positions moved by (DX, DY). Positions that leave the 16x16 area are
+    // dropped, but the result can contain positions outside a smaller board
+    template<int DX, int DY>
+    inline PosSet shift() const {
+        Rows rows = rows_;
+        if (DY) rows = __builtin_shuffle(rows, Rows{}, Rows{
+                from(DY,  0), from(DY,  1), from(DY,  2), from(DY,  3),
+                from(DY,  4), from(DY,  5), from(DY,  6), from(DY,  7),
+                from(DY,  8), from(DY,  9), from(DY, 10), from(DY, 11),
+                from(DY, 12), from(DY, 13), from(DY, 14), from(DY, 15)});
+        return PosSet{DX >= 0 ? rows << max(DX, 0) : rows >> max(-DX, 0)};
+    }
+  private:
+    using Rows  = uint16_t __attribute__((__vector_size__(32)));
+    using Parts = uint64_t __attribute__((__vector_size__(32)));
+
+    explicit inline PosSet(Rows const& rows): rows_{rows} {}
+    // The row that moves to row y, or an empty row (16)
+    static constexpr uint16_t from(int dy, int y) {
+        return y >= dy && y-dy < 16 ? y-dy : 16;
+    }
+
+    Rows rows_;
+};
+
+// Looks one or two moves ahead when every remaining blue move must take a blue
+// soldier from outside the red base onto it. All tests are optimistic: if they
+// return false the game cannot be won in time.
+class NextEntry {
+  public:
+    // Must be called after setting up tables
+    void init() COLD;
+    // Red is to move after blue soldier nr moved went to pos.
+    // Can one red move both provide a jumpee that is needed right now and allow
+    // a blue soldier to enter the red base on the next move ?
+    NOINLINE bool red_to_move(Army const& blue, Army const& red, uint moved, Coord pos) const PURE HOT;
+    // Blue is to move after red soldier nr moved went to pos.
+    // Can a blue soldier enter the red base such that red_to_move is possible
+    // for the soldiers that remain ? At least 2 blue soldiers must be outside.
+    NOINLINE bool blue_to_move(Army const& blue, Army const& red, uint moved, Coord pos) const PURE HOT;
+  private:
+    // The situation before a red move
+    struct Position {
+        PosSet blue;
+        PosSet red;
+        // Positions that can be used as jumpee
+        PosSet occupied;
+        // Empty positions
+        PosSet empty;
+    };
+
+    // All positions one jump away from a position in the set
+    inline PosSet jumps(PosSet const& set, PosSet const& occupied) const PURE;
+    // All positions one slide away from a position in the set
+    inline PosSet slides(PosSet const& set) const PURE;
+    // Extend a set with everything that can be reached by jumps that land on
+    // positions in land
+    inline PosSet reachable(PosSet set, PosSet const& occupied, PosSet const& land) const PURE;
+    // All positions where a jumpee allows a jump from one set to the other
+    inline PosSet connections(PosSet const& from, PosSet const& to) const PURE;
+    // missing are the lines without jumpee for each of the nr blue soldiers
+    // outside the red base
+    bool red_possible(Position const& position, Lines const* missing, uint nr, uint red_on_base) const PURE;
+
+    PosSet board_;
+    PosSet red_base_;
+    array<PosSet, MAX_X>         column_;
+    array<PosSet, MAX_Y>         row_;
+    array<PosSet, MAX_X+MAX_Y-1> diagonal_;
+};
+
+extern NextEntry next_entry;
+
 bool Tables::red_base_blocked(uint32_t filled) const {
     // Shallow positions can be entered directly. Deep positions can only be
     // entered by a jump from another position on the red base that is not filled
