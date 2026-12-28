@@ -3201,13 +3201,15 @@ int Board::min_nr_moves(bool blue_to_move) const {
 
     for (auto const b: blue()) {
         --parity_count_from[b.parity()];
+        // Also consider blue soldiers on the red base. Red can jump over them
+        // and get closer to the other blue soldiers by more than 1
+        for (auto const r: red())
+            Ndistance_army |= tables.Ndistance(r, b);
         if (b.base_red()) continue;
         ++off_base_from;
         edge_count_from += b.edge_red();
         edge_slides_from += b.edge_slides();
         Ndistance_red |= b.Ndistance_base_red();
-        for (auto const r: red())
-            Ndistance_army |= tables.Ndistance(r, b);
     }
     int slides = 0;
     for (auto tc: parity_count_from)
