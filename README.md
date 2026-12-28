@@ -1,271 +1,378 @@
 # personal-halma
 
-Finds the shortest possible game of Halma for a given board and army size, and
-proves that nothing shorter exists.
+Halma is a board game in which two players race their pieces to the opposite
+corner of the board, stepping and jumping over other pieces on the way. This
+program does not play the game against you. It answers a puzzle about it:
 
-- [The game](#the-game)
-- [How the search works](#how-the-search-works)
+> If both players work together, what is the smallest number of moves after which
+> one side has completely filled the starting corner of the other?
+
+For a given board size, number of pieces and set of allowed directions, the
+program finds such a shortest game and shows it move by move. It can also
+establish that no shorter game exists, by exhaustively searching all
+possibilities.
+
+- [The puzzle](#the-puzzle)
+- [Results so far](#results-so-far)
 - [Installing](#installing)
-- [Running](#running)
-- [Finding the minimal solution](#finding-the-minimal-solution)
+- [A first run](#a-first-run)
+- [Finding the shortest game](#finding-the-shortest-game)
 - [Monitoring a running search](#monitoring-a-running-search)
 - [Options](#options)
-- [Output](#output)
-- [Source layout](#source-layout)
+- [Reports](#reports)
 
-## The game
+## The puzzle
 
-Two armies of the same size, blue and red, start in opposite corners of a board.
-The players cooperate: the question is not who wins, but how few moves are
-needed, counting both players together, until blue fills the red starting base.
-Red does not have to reach the blue base, it only has to be out of the way.
+Two armies of equal size, blue and red, start in opposite corners of a
+rectangular board. The squares an army starts on are called its **base**. The
+game ends as soon as blue occupies every square of the red base. Red does not
+have to reach the blue base. It only has to get out of the way, and it can help
+by standing where blue can jump over it.
 
 ![Start position and a possible end position on a 9x9 board](docs/start.svg)
 
-A turn moves one piece of your own colour, either
+The players take turns. In one move a player moves one piece of their own
+colour, in one of two ways:
 
-- one **step** to a free neighbouring square, or
-- a chain of one or more **jumps**, each over an adjacent piece of either colour
-  to the free square directly behind it. Jumped pieces stay on the board.
+- **Step**: move to a free neighbouring square.
+- **Jump**: leap over a neighbouring piece of either colour to the free square
+  directly behind it. The same piece may continue with further jumps, and the
+  whole chain counts as one move. Pieces that are jumped over stay on the board.
 
 ![A step and a chain of two jumps](docs/moves.svg)
 
-Which squares count as neighbours depends on the ruleset (`-r`):
+Three rulesets determine the directions in which pieces can step and jump:
 
 ![Directions of rulesets 4, 6 and 8](docs/directions.svg)
 
-| Ruleset | Directions for steps and jumps |
+| Ruleset | Allowed directions |
 |---|---|
-| `-r 4` | Orthogonal only. |
-| `-r 6` (default) | Orthogonal plus one diagonal, as on a hexagonal board. |
-| `-r 8` | Orthogonal and both diagonals. |
+| 4 | Horizontal and vertical. |
+| 6 | Horizontal, vertical and one of the two diagonals. This is equivalent to playing on a board of hexagons. |
+| 8 | Horizontal, vertical and both diagonals, as in traditional Halma. |
 
-Further rules:
+The remaining rules are:
 
-- A player may pass. With `-P` passing is not allowed.
+- The length of a game is the number of moves by blue and red **together**.
+- Either colour may start. Blue always makes the last move, so blue starts if the
+  length is odd and red starts if it is even.
+- A player may pass. A pass counts as a move.
 - Pieces may enter and leave both bases freely.
-- Blue always makes the last move.
 
-## How the search works
+## Results so far
 
-One run answers one question: **is there a game of exactly N moves?** N odd means
-blue starts, N even means red starts. Because passing is allowed, "no solution
-in N moves" also rules out every shorter game.
+These are the shortest games found, with reports of the runs in this repository.
+"Shorter games excluded" means that an exhaustive search for a game of one move
+less found nothing.
 
-Positions are explored breadth first, one move at a time. Every distinct
-placement of one army gets a number. For each blue army the program stores the
-set of red armies it occurs with, plus one bit for mirroring over the board
-diagonal. When a game is found, the program searches backwards to reconstruct
-all its moves.
-
-Positions from which the goal cannot be reached in the remaining moves are
-thrown away (pruned). There are two kinds of pruning rules:
-
-| Kind | Switched on | Based on | A "no solution" is |
-|---|---|---|---|
-| Built-in | Always | What blue provably still needs: distance, slide parity, squares of the red base that can no longer be filled or vacated | A proof |
-| Optional | With an option | Plausible assumptions about how short games look | Not a proof |
-
-A game that is found is always a real game, whatever rules are on. Wrong pruning
-can only make a reported minimum too high.
+| Board | Pieces per army | Ruleset | Shortest game found | Shorter games excluded |
+|---|---|---|---|---|
+| 8x8 | 10 | 4 | 30 moves | yes |
+| 8x8 | 10 | 8 | 24 moves | yes |
+| 9x9 | 10 | 4 | 32 moves | yes |
+| 9x9 | 10 | 6 | 30 moves | yes |
+| 9x9 | 10 | 8 | 24 moves | yes |
+| 9x9 | 15 | 6 | 36 moves | yes |
+| 16x16 | 19 | 8 | 49 moves | yes |
+| 16x16 | 21 | 8 | 53 moves | yes |
+| 16x16 | 24 | 8 | 58 moves | not yet |
 
 ## Installing
 
-The program is developed for Linux on x86-64. You need `git`, `make` and a C++17
-compiler (`g++`). `ccache` and `perl` (for the helper scripts) are optional. On
-Debian or Ubuntu:
+The program is developed for Linux on x86-64 processors. You need `git`, `make`
+and a C++ compiler that supports C++17, such as `g++`. On Debian or Ubuntu:
 
     sudo apt install git make g++
 
-Then:
+Then download and build the program:
 
     git clone https://github.com/thospel/personal-halma.git
     cd personal-halma
     make CXX=g++
 
-Plain `make` also works if `ccache` is installed. The build must be done in a git
-checkout, because the commit is embedded in the binary. It uses
-`-Ofast -march=native`, so the binary is tied to the CPU type of the build
-machine. Uncomment `SANITIZE=...` or `LIBS_MALLOC=...` in the `Makefile` for
-sanitizers or tcmalloc.
+This creates the executable `halma` in the current directory. If you have
+`ccache` installed, plain `make` works too and makes repeated builds faster.
 
-## Running
+Two things to be aware of:
 
-    ./halma [options] [N]
+- Build inside the git checkout, not from a downloaded archive. The build uses
+  `git` to record the version in the program.
+- The program is optimised for the processor it is built on, and may not run on a
+  different type. Build it on the machine where you want to use it.
 
-Run it from the top of the checkout, since reports are written to the
-`attempts/`, `solutions/` and `failures/` directories. `N` is the number of
-moves to test. Without it the program uses its own lower bound, which it prints
-as `Minimum possible number of moves`.
+## A first run
 
-For example, a 6x6 board with armies of 6 and the default ruleset:
+Each run of the program answers one question: **is there a game of exactly N
+moves?** You choose N, which is the last argument on the command line. This asks
+for a game of 19 moves on a 6x6 board with 6 pieces per army:
 
     ./halma -x 6 -a 6 19
 
-The defaults are a 9x9 board, armies of 10 and ruleset 6.
+It takes about a second. The program first lists the progress of the search and
+then prints `Solution!`, followed by every position of the game it found. Blue
+pieces are shown as `O`, red pieces as `X` and free squares as `.`. These are the
+first and last positions:
 
-## Finding the minimal solution
+    Move 0                Move 19
+    +------------+        +------------+
+    |O O O . . . |        |. . . . . . |
+    |O O . . . . |        |. . . . . . |
+    |O . . . . . |        |. X . . X X |
+    |. . . . . X |        |. . X . X O |
+    |. . . . X X |        |. . . X O O |
+    |. . . X X X |        |. . . O O O |
+    +------------+        +------------+
 
-Move counts are tried one at a time, starting at the lower bound that the program
-prints. For each count N the runs have to answer one of two things:
+Ask for 18 moves instead and the answer is `no solution`:
 
-- **There is a game of N moves.** Any run that finds one shows this, whatever
-  optional rules are on. All smaller counts are already ruled out, so the minimum
-  is N.
-- **There is no game of N moves.** Only a run without optional rules shows this.
-  Then continue with N+1.
+    ./halma -x 6 -a 6 18
 
-### Light configurations
+Because passing is allowed, a game shorter than N can always be stretched to N
+moves by adding passes at the start. So if there is no game of 18 moves, there is
+no shorter one either, and 19 is the minimum for this board.
 
-If every run fits in memory without trouble, run without optional rules and
-count up until a solution appears:
+The full form of the command is
+
+    ./halma [options] [N]
+
+Without options the program uses a 9x9 board, 10 pieces per army and ruleset 6.
+Without N it uses a simple lower bound: a number of moves that every game needs
+at the very least. Every run prints this bound as
+`Minimum possible number of moves`.
+
+Run the program from the directory that contains this README. It writes a
+[report](#reports) to a subdirectory of the current directory.
+
+## Finding the shortest game
+
+To find the shortest game, start with N at the lower bound and increase it by one
+until a game is found.
+
+### Safe and optimistic searches
+
+The number of positions grows very quickly with the size of the board, so the
+program has to discard as many of them as it can. There are two kinds of search,
+which differ in what they discard:
+
+- A **safe search** is what you get by default. It only discards positions from
+  which blue cannot fill the red base in the moves that are left. If it finds no
+  game, there is none.
+- An **optimistic search** also discards positions that merely look unpromising,
+  such as those where red moves backwards. You select these extra restrictions
+  with [options](#optimistic-restrictions). The search needs much less time and
+  memory, but it can miss solutions. If it finds no game, that proves nothing.
+
+Any game that is found is a real game, whichever search found it. That leads to
+the following division of work:
+
+| To show that | Use |
+|---|---|
+| a game of N moves exists | either search |
+| no game of N moves exists | a safe search |
+
+### Small boards
+
+If the searches fit in the memory of your computer and finish in reasonable time,
+safe searches are all you need:
 
     for n in 15 16 17 18 19; do
-        ./halma -A -x 6 -a 6 $n
+        ./halma -x 6 -a 6 $n
     done
 
-Here 15 is the lower bound, 15 to 18 print `no solution` and 19 prints
-`Solution!`, so the minimum is 19. `-A` stores the reports in `failures/` and
-`solutions/`.
+The lower bound for this board is 15. The runs for 15 to 18 end with
+`no solution` and the run for 19 finds a game, so the minimum is 19.
 
-### Heavy configurations
+### Large boards
 
-On big boards the run at the minimal count, the one that has a solution, may not
-fit in memory without optional rules.
+Searches with N well below the minimum finish quickly, but they become much
+heavier as N approaches it. The heaviest is usually the safe search at the
+minimum itself, which may need more memory than you have. Fortunately you can
+often avoid that one, because an optimistic search is enough to find a game.
 
-Starting at the lower bound costs little, since runs a few counts below the
-minimum are quick. So on an unknown big board, run without optional rules from
-the lower bound for as long as the runs are fast. Once a run gets heavy, try
-each count with optimistic (optional) rules first:
+So begin with safe searches from the lower bound upwards. Once they become slow,
+try an optimistic search first for each N, and use the safe search only if the
+optimistic one finds nothing:
 
 ```mermaid
 flowchart TD
-    A["N = first count whose run is heavy"] --> B["Run N with optimistic rules<br/>./halma -A ... -j -u N"]
-    B -->|Solution!| E["The minimum is N"]
-    B -->|no solution: proves nothing| C["Run N without optional rules<br/>./halma -A ... N"]
-    C -->|Solution!| E
-    C -->|no solution: N is ruled out| D["N = N + 1"]
+    A["Start with the first N<br/>for which a safe search is slow"] --> B["Optimistic search for N moves"]
+    B -->|game found| E["N is the minimum"]
+    B -->|no game found:<br/>proves nothing| C["Safe search for N moves"]
+    C -->|game found| E
+    C -->|no game exists| D["Increase N by 1"]
     D --> B
 ```
 
-The optimistic run is much cheaper, and when it finds a game the expensive run at
-that count is not needed. Which optional rules to use (see [Options](#options))
-is a trade-off: more rules save more memory, but are more likely to lose every
-game of N moves.
+For example, on the default 9x9 board the lower bound is 27. Safe searches
+quickly exclude 27 and 28 moves, and with a little more work 29:
 
-Do not test a count far above the minimum: such a run has many spare moves, so
-little gets pruned and it takes very much longer. With `-P` passing is not
-allowed, so a count without a solution does not rule out the smaller ones.
+    ./halma 27
+    ./halma 28
+    ./halma 29
+
+A safe search for 30 moves is much heavier, but this optimistic search finds a
+game in about a minute, using less than 500 MB of memory:
+
+    ./halma -b 1 -s -j -u -z -Z 30
+
+So the minimum for this board is 30.
+
+Choosing the restrictions takes some experimenting. More restrictions make the
+search lighter, but also make it more likely that every solution is missed. The
+[stored reports](#reports) show which ones were used for each solution.
+
+Do not start with an N that is far too high. The extra moves leave so much
+freedom that few positions can be discarded, and the search becomes enormous.
 
 ## Monitoring a running search
 
-After each move of the search one line is printed:
+The search works through the game one move at a time. After each move it knows
+every position that can be reached and is worth keeping, and prints a line like
+these:
 
-          set 29 (vm, no heuristics)
-          0 s, set 28,             15 boards,             8 armies (     134/     160 MB)
-          0 s, set 27,            113 boards,             8 armies (     134/     160 MB)
+           set 30 (vm, no heuristics)
+      0 s, set 29,              8 boards,             8 armies (     134/     160 MB)
+      0 s, set 28,            120 boards,             8 armies (     134/     160 MB)
+      0 s, set 27,          1,346 boards,            93 armies (     134/     160 MB)
 
-The columns are the seconds this step took, the number of moves still to go, the
-number of positions ("boards") after the step, the number of distinct armies
-of the side that moved, and the memory in MB (allocated by the search / used by
-the process). The number of boards typically grows, peaks and shrinks again;
-memory at the peak decides whether a run is feasible. The search ends with
-`no solution` when all moves are used up or no positions are left.
+The first line shows N and lists the optimistic restrictions in use
+(`no heuristics` means a safe search). In the other lines you see, from left to
+right:
 
-To keep the output of a long run and watch it:
+| Column | Meaning |
+|---|---|
+| `0 s` | Time spent on this move, in seconds. |
+| `set 29` | Number of moves still to go. The search is finished at 0. |
+| `8 boards` | Number of positions kept. |
+| `8 armies` | Number of different arrangements of the colour that just moved. |
+| `134/160 MB` | Memory allocated by the search, and total memory in use by the program. |
 
-    ./halma -x 9 30 > run.log &
+The number of positions normally rises to a peak and then falls again. The peak
+determines how much memory you need. Once the numbers are falling, the worst is
+over. If they reach 0, there is no solution.
+
+For a long search, send the output to a file and follow it there:
+
+    ./halma 30 > run.log 2>&1 &
     tail -f run.log
 
-A step can take a long time. Signals make the program report or adjust while it
-runs; the process id is printed as `Pid:` at the start.
+### Looking inside a slow move
+
+On large boards a single move can take hours. You can ask the program for
+information, or adjust it, by sending it a signal. Replace `PID` by the process
+id, which is printed as `Pid:` at the start of the output.
 
 | Command | Effect |
 |---|---|
-| `kill -SYS pid` | Print progress inside the current step: the blue army being processed, the boards still to process and the boards produced so far. |
-| `kill -STKFLT pid` | Switch a detailed memory report on or off. It is printed with each progress report and after each step. |
-| `kill -USR1 pid`, `kill -USR2 pid` | Use one thread less or one more. |
-| `kill -INT pid` (or Ctrl-C) | Stop cleanly. A report of the steps done is written to `attempts/`. |
+| `kill -SYS PID` | Show the progress within the current move. |
+| `kill -USR1 PID` | Use one thread less, for example to free a processor for other work. |
+| `kill -USR2 PID` | Use one thread more. |
+| `kill -INT PID` | Stop the search and write a report of the part that was done. Ctrl-C does the same. |
+| `kill -STKFLT PID` | Switch detailed memory reports on or off. They are long, and appear after each move and with each progress report. |
 
-`-S` adds statistics to every step, such as CPU use and hit rates, and `-v`
-prints verbose output, which is only practical for tiny boards.
+The answer to `kill -SYS` looks like this:
 
-For big runs the program may run out of memory mappings; the limit can be raised
-with `sudo sysctl vm.max_map_count=1000000`. Warnings about that limit or about
-raising a resource limit are harmless for small runs.
+    Thread 0: 2026-12-28 13:09:29 +0000: Processing blue      535 (463 MB)
+        3,235,780 boards ->     47,074,018 boards,        3,001 armies
+
+Here 3,235,780 positions still have to be processed for the current move, and
+those already processed have led to 47,074,018 new positions so far.
+
+### Warnings at the start
+
+The program may warn that the maximum number of mmapped areas is low, or that it
+cannot raise a resource limit. You can ignore this for small searches. If a large
+search runs out of memory maps, raise the limit and start again:
+
+    sudo sysctl vm.max_map_count=1000000
 
 ## Options
 
-Board and rules:
+### Board and rules
 
 | Option | Meaning |
 |---|---|
-| `-x n`, `-y n` | Board width and height (at most 16 each). If only one is given the board is square. |
-| `-a n` | Number of pieces per army. |
-| `-r n` | Ruleset: 4, 6 or 8 directions. |
-| `-P` | Passing is not allowed. This changes the game rules. |
-| `-C` | Like `-P`, and also forbids moves that return to their starting square. |
-| `-t n` | Number of threads. 0 (default) uses all hardware threads. |
+| `-x n`, `-y n` | Width and height of the board, at most 16. If you give only one, the board is square. Default: 9x9. |
+| `-a n` | Number of pieces per army. Default: 10. |
+| `-r n` | Ruleset: 4, 6 or 8. Default: 6. |
 
-Optional pruning rules, all off by default. A failed run with any of them (or
-with `-P`) is reported in `attempts/`, not `failures/`:
+### Optimistic restrictions
 
-| Option | Rule |
+All of these are off by default. Using any of them makes the search optimistic:
+it can find games, but cannot prove that there are none.
+
+| Option | Restriction |
 |---|---|
-| `-s` | Blue steps only out of its own base or into the red base. |
-| `-j` | Blue jumps only out of its own base or into the red base. |
-| `-u` | Red only moves forward. |
-| `-b n`, `-B n` | Red pieces spread evenly over the four square parities, with tolerance n; `-B` delays the check by n moves. |
-| `-z`, `-Z` | Red (`-z`) or blue (`-Z`) may not leave the base of the opponent once it is there. |
-| `-c n` | Discard red armies with a low hash value. Arbitrary, so it can discard every solution. |
+| `-s` | Blue may only step if the piece starts in the blue base or ends in the red base. |
+| `-j` | Blue may only jump if the piece starts in the blue base or ends in the red base. |
+| `-u` | Red may only move forward, towards the blue corner. |
+| `-z` | A red piece that has reached the blue base may not leave it. |
+| `-Z` | A blue piece that has reached the red base may not leave it. |
+| `-b n` | Keep the red army balanced; see below. A smaller `n` is stricter, and 0 is the strictest. |
+| `-B n` | Apply the restriction of `-b` later (positive `n`) or earlier (negative `n`) in the game. |
+| `-c n` | Discard an arbitrary part of the red arrangements after each move: a fraction of about n / 2<sup>32</sup>. For example, `-c 0x80000000` discards half of them. |
+| `-P` | Players may not pass. |
+| `-C` | Like `-P`, and a chain of jumps may not end where it started. |
 
-Other options:
+About `-b`: a jump always moves a piece by two squares, so it never changes
+whether the piece is in an odd or even column, or in an odd or even row. This
+divides the squares into four groups, and a piece can only change group by
+stepping. With `-b n` the number of red pieces in each group may differ from an
+equal division by at most `n`. The restriction is looser early in the game and
+tightens towards the end.
+
+### Running the search
 
 | Option | Meaning |
 |---|---|
-| `-A` | Write the report to `solutions/` or `failures/` instead of `attempts/`. |
-| `-v` | Verbose output. |
-| `-V n` | Switch verbose output on (with `-v`: off) when n moves remain to be searched. |
-| `-Q n` | Stop the search when n moves remain to be searched. |
-| `-i` | Skip the search. Read the final board of an N move game from standard input, in the format the program prints boards, and reconstruct the game leading to it. Needs `moves`. |
-| `-S`, `-H` | Print statistics, print hash statistics. |
-| `-T` | Show internal tables in the output and report. |
-| `-e`, `-E` | Show an example (or a random example) position per step. |
-| `-p` | Replay a game that is built into the program (only some sizes). |
-| `-R file` | Write the largest red subset to a file, for study only. `subset_coder.pl` processes it. |
-| `-f prefix` | Store red subsets in files starting with this prefix. |
-| `-M` | Do not lock memory (`mlock`). |
-| `-I` | Interactive: keep the normal scheduling policy instead of `SCHED_BATCH`. |
-| `-L` | Do not change the locale. |
-| `-F` | Abort on an internal error (for a core dump) instead of reporting it. |
+| `-t n` | Number of threads. By default the program uses all processors. |
+| `-A` | File the report under `solutions/` or `failures/`; see [Reports](#reports). |
+| `-I` | Schedule the program as a normal interactive process instead of a background (batch) job. |
+| `-M` | Do not lock memory. By default the program tries to keep important data from being swapped out. |
+| `-L` | Do not use the language and number format settings of your system. |
 
-## Output
+### Extra output
 
-Each run writes an HTML report with the parameters, heuristics used, machine,
-timings per step, and, when a game was found, every board of the game as SVG.
-
-- `attempts/`: reports of runs made by default (git-ignored).
-- `solutions/`: reports of solved cases, e.g. `halma-X8Y8Army10Rule8_24.html`
-  is 8x8, army 10, 8 directions, solved in 24 moves.
-- `failures/`: reports of runs that found no game in that many moves.
-- `memory.md`: a log of console output of long runs. The large runs in it use
-  several GiB.
-
-## Source layout
-
-| File | Contents |
+| Option | Meaning |
 |---|---|
-| `docs/` | Images used in this file. |
-| `halma.cpp`, `halma.hpp` | Boards, armies, subsets, the search driver, option parsing, report writer. |
-| `moves.cpp` | Move generation and pruning rules. Compiled once per combination of side to move (blue or red) and direction (forward search or backtracking a found game). |
-| `all_moves.cpp` | Includes `moves.cpp` for those four combinations. |
-| `fast_moves.cpp`, `slow_moves.cpp` | Compile `all_moves.cpp` without and with verbose and statistics support (`-v`, `-S`), so the normal build has no overhead for them. |
-| `system.cpp`, `system.hpp` | Host, memory and CPU information, locking memory, scheduling. |
-| `xxhash64.h`, `pdqsort.h` | Third-party hash and sort. |
-| `differ.pl` | Compares the boards in the verbose output of two runs. |
-| `subset_coder.pl` | Analyses the output of `-R`. |
-| `malloc.pl` | Checks create/destroy pairing of board subsets in verbose output. |
+| `-S` | Print statistics for each move of the search, such as processor use. |
+| `-H` | Print statistics about the internal hash tables. |
+| `-e`, `-E` | Show an example position (`-e`) or a random one (`-E`) after each move of the search. |
+| `-T` | Show the tables that the program calculates for the board, such as distances to the red base. |
+| `-v` | Print every move that is considered. Only practical for tiny boards. |
+| `-V n` | Switch the output of `-v` on when n moves are left to search, or off if `-v` is also given. |
 
-## License
+### Special purposes
 
-See `LICENSE`.
+| Option | Meaning |
+|---|---|
+| `-Q n` | Stop the search when n moves are left. |
+| `-i` | Do not search, but read the final position of a game of N moves from standard input, drawn the way the program prints positions, and reconstruct the game that leads to it. |
+| `-p` | Replay a game that is built into the program. Only available for some boards. |
+| `-f prefix` | Keep part of the data in files whose names start with `prefix`. |
+| `-R file` | Write a sample of the internal data to a file for analysis. |
+| `-F` | On an internal error, abort and leave a core dump for debugging. |
+
+## Reports
+
+Every completed search writes an HTML report, which you can open in a web
+browser. It contains the settings, the time and memory used for each move and, if
+a game was found, a drawing of every position in it.
+
+The name of a report describes the search. For example,
+`halma-X9Y9Army10Rule6_30.html` is about a 9x9 board with 10 pieces per army,
+ruleset 6 and games of 30 moves. Repeating a search with the same board and N
+overwrites the earlier report in the same directory.
+
+| Directory | Contents |
+|---|---|
+| `attempts/` | The reports of your own runs. This is the default, and git ignores these files. |
+| `solutions/` | Searches that found a game. |
+| `failures/` | Safe searches that found none, showing that there is no game of that length. |
+
+With `-A` the program files a report under `solutions/` or `failures/`, depending
+on the result. An optimistic search that finds nothing still goes to `attempts/`,
+since it does not show anything. The same holds for a search that you interrupt.
+
+GitHub shows these reports as source code. To view them, open the files in your
+local copy of the repository.
