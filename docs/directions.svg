@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="444" height="148" viewBox="0 0 444 148" font-family="sans-serif" font-size="14">
+<title>Directions for rulesets 4, 6 and 8</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#222222"/></marker></defs>
+<rect width="444" height="148" fill="#ffffff"/>
+<text x="64.0" y="20" text-anchor="middle" font-weight="bold" fill="#222222">-r 4</text>
+<rect x="10" y="30" width="36" height="36" fill="#ffffff" stroke="#888888"/>
+<rect x="46" y="30" width="36" height="36" fill="#ffffff" stroke="#888888"/>
+<rect x="82" y="30" width="36" height="36" fill="#ffffff" stroke="#888888"/>
+<rect x="10" y="66" width="36" height="36" fill="#ffffff" stroke="#888888"/>
+<rect x="46" y="66" width="36" height="36" fill="#ffffff" stroke="#888888"/>
+<rect x="82" y="66" width="36" height="36" fill="#ffffff" stroke="#888888"/>
+<rect x="10" y="102" width="36" height="36" fill="#ffffff" stroke="#888888"/>
+<rect x="46" y="102" width="36" height="36" fill="#ffffff" stroke="#888888"/>
+<rect x="82" y="102" width="36" height="36" fill="#ffffff" stroke="#888888"/>
+<line x1="76.0" y1="84.0" x2="88.0" y2="84.0" stroke="#222222" stroke-width="2.5" marker-end="url(#a)"/>
+<line x1="52.0" y1="84.0" x2="40.0" y2="84.0" stroke="#222222" stroke-width="2.5" marker-end="url(#a)"/>
+<line x1="64.0" y1="96.0" x2="64.0" y2="108.0" stroke="#222222" stroke-width="2.5" marker-end="url(#a)"/>
+<line x1="64.0" y1="72.0" x2="64.0" y2="60.0" stroke="#222222" stroke-width="2.5" marker-end="url(#a)"/>
+<circle cx="64.0" cy="84.0" r="11.88" fill="#1f5fd1"/>
+<text x="222.0" y="20" text-anchor="middle" font-weight="bold" fill="#222222">-r 6</text>
+<rect x="168" y="30" width="36" height="36" fill="#ffffff" stroke="#888888"/>
+<rect x="204" y="30" width="36" height="36" fill="#ffffff" stroke="#888888"/>
+<rect x="240" y="30" width="36" height="36" fill="#ffffff" stroke="#888888"/>
+<rect x="168" y="66" width="36" height="36" fill="#ffffff" stroke="#888888"/>
+<rect x="204" y="66" width="36" height="36" fill="#ffffff" stroke="#888888"/>
+<rect x="240" y="66" width="36" height="36" fill="#ffffff" stroke="#888888"/>
+<rect x="168" y="102" width="36" height="36" fill="#ffffff" stroke="#888888"/>
+<rect x="204" y="102" width="36" height="36" fill="#ffffff" stroke="#888888"/>
+<rect x="240" y="102" width="36" height="36" fill="#ffffff" stroke="#888888"/>
+<line x1="234.0" y1="84.0" x2="246.0" y2="84.0" stroke="#222222" stroke-width="2.5" marker-end="url(#a)"/>
+<line x1="210.0" y1="84.0" x2="198.0" y2="84.0" stroke="#222222" stroke-width="2.5" marker-end="url(#a)"/>
+<line x1="222.0" y1="96.0" x2="222.0" y2="108.0" stroke="#222222" stroke-width="2.5" marker-end="url(#a)"/>
+<line x1="222.0" y1="72.0" x2="222.0" y2="60.0" stroke="#222222" stroke-width="2.5" marker-end="url(#a)"/>
+<line x1="230.5" y1="75.5" x2="249.5" y2="56.5" stroke="#222222" stroke-width="2.5" marker-end="url(#a)"/>
+<line x1="213.5" y1="92.5" x2="194.5" y2="111.5" stroke="#222222" stroke-width="2.5" marker-end="url(#a)"/>
+<circle cx="222.0" cy="84.0" r="11.88" fill="#1f5fd1"/>
+<text x="380.0" y="20" text-anchor="middle" font-weight="bold" fill="#222222">-r 8</text>
+<rect x="326" y="30" width="36" height="36" fill="#ffffff" stroke="#888888"/>
+<rect x="362" y="30" width="36" height="36" fill="#ffffff" stroke="#888888"/>
+<rect x="398" y="30" width="36" height="36" fill="#ffffff" stroke="#888888"/>
+<rect x="326" y="66" width="36" height="36" fill="#ffffff" stroke="#888888"/>
+<rect x="362" y="66" width="36" height="36" fill="#ffffff" stroke="#888888"/>
+<rect x="398" y="66" width="36" height="36" fill="#ffffff" stroke="#888888"/>
+<rect x="326" y="102" width="36" height="36" fill="#ffffff" stroke="#888888"/>
+<rect x="362" y="102" width="36" height="36" fill="#ffffff" stroke="#888888"/>
+<rect x="398" y="102" width="36" height="36" fill="#ffffff" stroke="#888888"/>
+<line x1="392.0" y1="84.0" x2="404.0" y2="84.0" stroke="#222222" stroke-width="2.5" marker-end="url(#a)"/>
+<line x1="368.0" y1="84.0" x2="356.0" y2="84.0" stroke="#222222" stroke-width="2.5" marker-end="url(#a)"/>
+<line x1="380.0" y1="96.0" x2="380.0" y2="108.0" stroke="#222222" stroke-width="2.5" marker-end="url(#a)"/>
+<line x1="380.0" y1="72.0" x2="380.0" y2="60.0" stroke="#222222" stroke-width="2.5" marker-end="url(#a)"/>
+<line x1="388.5" y1="75.5" x2="407.5" y2="56.5" stroke="#222222" stroke-width="2.5" marker-end="url(#a)"/>
+<line x1="371.5" y1="92.5" x2="352.5" y2="111.5" stroke="#222222" stroke-width="2.5" marker-end="url(#a)"/>
+<line x1="388.5" y1="92.5" x2="407.5" y2="111.5" stroke="#222222" stroke-width="2.5" marker-end="url(#a)"/>
+<line x1="371.5" y1="75.5" x2="352.5" y2="56.5" stroke="#222222" stroke-width="2.5" marker-end="url(#a)"/>
+<circle cx="380.0" cy="84.0" r="11.88" fill="#1f5fd1"/>
+</svg>
