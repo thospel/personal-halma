@@ -363,12 +363,12 @@ tightens towards the end.
 
 ## Reports
 
-Every completed search writes an HTML report, which you can open in a web
-browser. It contains the settings, the time and memory used for each move and, if
-a game was found, a drawing of every position in it.
+Every completed search writes a report. It contains the settings, the time and
+memory used for each move and, if a game was found, a drawing of every position
+in it.
 
 The name of a report describes the search. For example,
-`halma-X9Y9Army10Rule6_30.html` is about a 9x9 board with 10 pieces per army,
+`halma-X9Y9Army10Rule6_30` is about a 9x9 board with 10 pieces per army,
 ruleset 6 and games of 30 moves. Repeating a search with the same board and N
 overwrites the earlier report in the same directory.
 
@@ -382,5 +382,6 @@ With `-A` the program files a report under `solutions/` or `failures/`, dependin
 on the result. An optimistic search that finds nothing still goes to `attempts/`,
 since it does not show anything. The same holds for a search that you interrupt.
 
-GitHub shows these reports as source code. To view them, open the files in your
-local copy of the repository.
+The report `NAME.md` is shown directly by GitHub. Its pictures are in the
+`images/` subdirectory. `html/NAME.html` is the complete report in a single file,
+pictures included, to open in a web browser.

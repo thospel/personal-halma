@@ -9,6 +9,8 @@
 
 #include <random>
 
+#include <sys/stat.h>
+
 uint X = 0;
 uint Y = 0;
 uint RULES = 6;
@@ -298,6 +300,7 @@ void BoardTable<T>::svg(Svg& svg, Tables UNUSED & tables, string const& title) c
         "      <div class='inner'>\n"
         "        <strong>" << title << "</strong><br/>\n";
     svg.header("          ");
+    auto const start = svg.position();
 
     auto scale = svg.scale();
     auto margin = svg.margin();
@@ -321,6 +324,7 @@ void BoardTable<T>::svg(Svg& svg, Tables UNUSED & tables, string const& title) c
         }
     }
 
+    svg.table_board(start, title);
     svg.footer("          ");
     svg << "      </div>\n";
 }
@@ -3252,27 +3256,129 @@ void Board::do_move(Move const& move) {
     throw_logic("Move not found");
 }
 
+Svg::PictureBoard::~PictureBoard() = default;
+
+Svg::~Svg() = default;
+
 Svg::Svg(uint scale) : scale_{scale}, margin_{scale/2} {
     imbue(out_);
+    imbue(md_);
 }
 
-string const Svg::file(string const& prefix, uint nr_moves) {
-    return string(prefix + "/halma-X") + to_string(X) + "Y" + to_string(Y) + "Army" + to_string(ARMY) + "Rule" + to_string(RULES) + "_" + to_string(nr_moves) + ".html";
+// Convert a table of the HTML report to a table for the Markdown report.
+// Lines must not be indented (that would make them a code block) and classes
+// are replaced by style attributes and colored dots
+string Svg::md_table(string const& html) {
+    std::istringstream in{html};
+    string line, result, color;
+    while (getline(in, line)) {
+        line.erase(0, line.find_first_not_of(' '));
+        if (line.compare(0, 6, "<table") == 0)
+            line = "<table>";
+        else if (line.compare(0, 3, "<tr") == 0) {
+            color =
+                line == "<tr class='blue'>" ? "blue" :
+                line == "<tr class='red'>"  ? "red"  :
+                "";
+            auto th = line.find("<th>");
+            if (th == string::npos)
+                line = "<tr>";
+            else
+                line = "<tr><th style='text-align:left'>" + line.substr(th+4);
+        } else if (line.compare(0, 3, "<td") == 0) {
+            string style = "text-align:right";
+            if (!color.empty()) style += ";border:1px solid " + color;
+            string content = line.substr(line.find('>') + 1);
+            if (line.find("class='available_moves'") != string::npos && !color.empty()) {
+                style += ";color:" + color;
+                // Large blue or red circle
+                content = (color == "blue" ? "\xF0\x9F\x94\xB5" : "\xF0\x9F\x94\xB4") + ("&nbsp;" + content);
+            }
+            line = "<td style='" + style + "'>" + content;
+        }
+        result += line;
+        result += "\n";
+    }
+    return result;
+}
+
+string Svg::html_since(std::streampos start) const {
+    return out_.str().substr(start);
+}
+
+void Svg::table_board(std::streampos start, string title) {
+    auto const br = title.find("<br/>");
+    if (br != string::npos) title.replace(br, 5, " ");
+    table_boards_.push_back({html_since(start), title, {}, {}});
+}
+
+// Make a picture of a series of boards and refer to it in the Markdown report
+void Svg::picture(string const& suffix, string const& alt,
+                  std::vector<PictureBoard> const& boards) {
+    uint const board_width = X * scale_ + 2*margin_;
+    uint const board_height = Y * scale_ + 2*margin_;
+    uint const height = PICTURE_BOARD * board_height / board_width;
+    uint const text_height = 20;
+    uint const columns = min(static_cast<size_t>(PICTURE_COLUMNS), boards.size());
+    uint const rows = (boards.size() + PICTURE_COLUMNS - 1) / PICTURE_COLUMNS;
+    uint const total_width = columns * (PICTURE_BOARD + PICTURE_GAP) + PICTURE_GAP;
+    uint const total_height = rows * (height + text_height + PICTURE_GAP) + PICTURE_GAP;
+    uint h = scale_ * 0.10;
+    uint w = scale_ * 0.15;
+
+    std::ostringstream os;
+    os << "<svg xmlns='http://www.w3.org/2000/svg' width='" << total_width << "' height='" << total_height << "' font-family='sans-serif' font-size='12'>\n"
+       << "  <defs>\n"
+       << "    <marker id='arrowhead' markerWidth='" << w << "' markerHeight='" << 2*h << "'\n"
+       << "            refX='" << w << "' refY='" << h << "' orient='auto'>\n"
+       << "      <polygon points='0 0, " << w << " " << h << ", 0 " << 2*h << "' />\n"
+       << "    </marker>\n"
+       << "  </defs>\n"
+       << "  <rect width='100%' height='100%' fill='white' />\n";
+    for (size_t i=0; i < boards.size(); ++i) {
+        auto const& board = boards[i];
+        uint x = PICTURE_GAP + i % PICTURE_COLUMNS * (PICTURE_BOARD + PICTURE_GAP);
+        uint y = PICTURE_GAP + i / PICTURE_COLUMNS * (height + text_height + PICTURE_GAP);
+        os << "  <svg x='" << x << "' y='" << y << "' width='" << PICTURE_BOARD << "' height='" << height << "' viewBox='0 0 " << board_width << " " << board_height << "'>\n"
+           << board.svg
+           << "  </svg>\n"
+           << "  <text x='" << x + PICTURE_BOARD/2 << "' y='" << y + height + 14 << "' text-anchor='middle'";
+        // Squeeze long chains of jumps into the width of the board
+        if (board.number.size() + board.text.size() > 34)
+            os << " textLength='" << PICTURE_BOARD-2 << "' lengthAdjust='spacingAndGlyphs'";
+        os << ">" << board.number;
+        if (!board.text.empty())
+            os << "<tspan fill='" << board.color << "'>" << board.text << "</tspan>";
+        os << "</text>\n";
+    }
+    os << "</svg>\n";
+
+    string const file = name_ + suffix + ".svg";
+    pictures_.emplace_back(directory_ + "/images/" + file, os.str());
+    md_ << "![" << alt << "](images/" << file << ")\n\n";
 }
 
 void Svg::html_header(uint nr_moves, int target_moves, bool terminated, bool solved) {
+    std::ostringstream title;
+    imbue(title);
+    title << "Size " << X << "x" << Y << ", Army " << ARMY << ", Ruleset " << RULES << ": ";
+    if (solved)
+        title << "Solved in " << nr_moves << " moves";
+    else if (terminated)
+        title << "Terminated run";
+    else
+        title << "Failed after " << nr_moves << " moves";
+
+    md_ << "# " << title.str() << "\n\n";
+    if (terminated)
+        md_ << "**Warning: Terminated run**\n\n";
+    md_ << "[HTML version](html/" << name_ << ".html)\n\n";
+
     out_ <<
         "<!DOCTYPE html>\n"
         "<html>\n"
         "  <head>\n"
-        "    <title>Size " << X << "x" << Y << ", Army " << ARMY << ", Ruleset " << RULES << ": ";
-    if (solved)
-        out_ << "Solved in " << nr_moves << " moves";
-    else if (terminated)
-        out_ << "Terminated run";
-    else
-        out_ << "Failed after " << nr_moves << " moves";
-    out_ <<
+        "    <title>" << title.str() <<
         "</title>\n"
         "    <style>\n"
         "      span.blue { color: blue; }\n"
@@ -3308,7 +3414,11 @@ void Svg::html_header(uint nr_moves, int target_moves, bool terminated, bool sol
         tables.svg_progress0(*this);
 
         out_ << "    </div>\n";
+
+        md_ << "## Internal Tables\n\n";
+        picture("_tables", "Internal tables", table_boards_);
     }
+    md_ << "## " << nr_moves << " / " << target_moves << " moves\n\n";
     out_ <<
         "    <h1>" << nr_moves << " / " << target_moves << " moves</h1>\n";
 }
@@ -3337,6 +3447,7 @@ void Svg::footer(string const& indent) {
 }
 
 void Svg::parameters(time_t start_time, time_t stop_time) {
+    auto const table_start = out_.tellp();
     out_ <<
         "    <table class='parameters'>\n"
         "      <tr class='x'><th>X</th><td>" << X << "</td></tr>\n"
@@ -3408,6 +3519,7 @@ void Svg::parameters(time_t start_time, time_t stop_time) {
         "      <tr class='commit_id'><th>Commit id</th><td>" << VCS_COMMIT << "</td></tr>\n"
         "      <tr class='commit_time'><th>Commit time</th><td>" << VCS_COMMIT_TIME << "</td></tr>\n"
         "    </table>\n";
+    md_ << md_table(html_since(table_start)) << "\n";
 }
 
 void Svg::move(FullMove const& move) {
@@ -3420,20 +3532,30 @@ void Svg::move(FullMove const& move) {
 
 void Svg::game(BoardList const& boards) {
     FullMoves full_moves;
+    std::vector<PictureBoard> pictures;
     bool blue_to_move = boards.size() & 1;
     for (size_t i = 0; i < boards.size(); ++i) {
         blue_to_move = !blue_to_move;
         header();
+        auto const start = out_.tellp();
         auto const& board_from = boards[i];
         board(board_from);
+        PictureBoard picture_board{{}, to_string(i+1) + ".", {}, {}};
         if (i < boards.size()-1) {
             auto const& board_to = boards[i+1];
             full_moves.emplace_back(board_from, board_to, blue_to_move);
             move(full_moves.back());
+            picture_board.number += " ";
+            picture_board.text = full_moves.back().str();
+            picture_board.color = blue_to_move ? "blue" : "red";
         }
+        picture_board.svg = html_since(start);
+        pictures.emplace_back(std::move(picture_board));
         footer();
     }
+    md_ << "### Game\n\n";
     html(full_moves);
+    picture("", "The positions of the game", pictures);
 }
 
 void Svg::html(FullMoves const& full_moves) {
@@ -3442,23 +3564,36 @@ void Svg::html(FullMoves const& full_moves) {
         "      <span class='red'>",
         "      <span class='blue'>",
     };
+    // Large red and blue circle
+    string const md_span[] = {
+        "<span style='color:red'>\xF0\x9F\x94\xB4&nbsp;",
+        "<span style='color:blue'>\xF0\x9F\x94\xB5&nbsp;",
+    };
     string moves_string;
+    string md_string;
     for (auto const& full_move: full_moves) {
         moves_string += color_span[color_index];
         moves_string += full_move.str();
         moves_string += "</span>,\n";
+        md_string += md_span[color_index];
+        md_string += full_move.str();
+        md_string += "</span>,\n";
         color_index = !color_index;
     }
     if (full_moves.size()) {
         moves_string.pop_back();
         moves_string.pop_back();
         out_ << "    <p>\n" << moves_string << "\n    </p>\n";
+        md_string.pop_back();
+        md_string.pop_back();
+        md_ << md_string << "\n\n";
     }
 }
 
 void Svg::stats(string const& cls, StatisticsList const& stats_list) {
     char buffer[1024];
     buffer[sizeof(buffer)-1] = 0;
+    auto const table_start = out_.tellp();
     out_ <<
         "    <table class='stats " << cls << "'>\n"
         "      <tr>\n"
@@ -3584,21 +3719,31 @@ void Svg::stats(string const& cls, StatisticsList const& stats_list) {
         old_boards = st.boardset_size();
     }
     out_ << "    </table>\n";
+    md_ << md_table(html_since(table_start)) << "\n";
+
+    std::vector<PictureBoard> pictures;
+    auto add_board = [this, &pictures](Board const& sample, string const& title) {
+        header();
+        auto const start = out_.tellp();
+        board(sample);
+        pictures.push_back({html_since(start), title, {}, {}});
+        footer();
+    };
 
     if (any_of(stats_list.begin(), stats_list.end(),
                [](StatisticsE const& st) { return st.example(); })) {
         out_ << "    <h4>Sample boards</h4>\n";
-        header();
-        board(tables.start());
-        footer();
+        add_board(tables.start(), "Start");
     }
 
     for (auto const& st: stats_list)
-        if (st.example()) {
-            header();
-            board(st.example_board());
-            footer();
-        }
+        if (st.example())
+            add_board(st.example_board(), "Sample " + to_string(pictures.size()));
+
+    if (!pictures.empty()) {
+        md_ << "#### Sample boards\n\n";
+        picture(cls == "Solve" ? "_solve" : "_backtrack", "Sample boards", pictures);
+    }
 }
 
 void Svg::write(time_t start_time, time_t stop_time,
@@ -3607,43 +3752,56 @@ void Svg::write(time_t start_time, time_t stop_time,
                 StatisticsList const& stats_list_backtrack, Sec::rep backtrack_duration) {
     bool terminated = is_terminated();
     int target_moves = stats_list_solve.size() ? stats_list_solve[0].available_moves() : solution_moves;
-    if (solution_moves >= 0) {
-        html_header(boards.size()-1, target_moves, terminated, true);
-        parameters(start_time, stop_time);
+    uint const nr_moves =
+        solution_moves >= 0 ? boards.size()-1 : stats_list_solve.size()-1;
+
+    bool const solved = solution_moves >= 0 && !attempt && !terminated;
+    bool const failed = solution_moves < 0 && !attempt && !terminated && !heuristics();
+    directory_ = solved ? "solutions" : failed ? "failures" : "attempts";
+    name_ = "halma-X" + to_string(X) + "Y" + to_string(Y) + "Army" + to_string(ARMY) + "Rule" + to_string(RULES) + "_" + to_string(solved ? nr_moves : target_moves);
+
+    html_header(nr_moves, target_moves, terminated, solution_moves >= 0);
+    parameters(start_time, stop_time);
+    if (solution_moves >= 0)
         game(boards);
-    } else {
-        html_header(stats_list_solve.size()-1, target_moves, terminated);
-        parameters(start_time, stop_time);
-    }
     if (stats_list_solve.size()) {
         out_ << "    <h3>Solve (" << solve_duration << " seconds)</h3>\n";
+        md_ << "### Solve (" << solve_duration << " seconds)\n\n";
         stats("Solve", stats_list_solve);
     }
     if (stats_list_backtrack.size()) {
         out_ << "    <h3>Backtrack (" << backtrack_duration << " seconds)</h3>\n";
+        md_ << "### Backtrack (" << backtrack_duration << " seconds)\n\n";
         stats("Backtrack", stats_list_backtrack);
     }
     html_footer();
 
-    string const svg_file =
-        attempt || terminated ? attempts_file(target_moves) :
-        solution_moves >= 0 ? solution_file(boards.size()-1) :
-        heuristics()        ? attempts_file(target_moves) :
-        failures_file(target_moves);
-    string const svg_file_tmp = svg_file + "." + HOSTNAME + ".new";
-    ofstream svg_fh;
-    svg_fh.exceptions(ofstream::failbit | ofstream::badbit);
+    for (auto const& subdirectory: {"/html", "/images"}) {
+        string const path = directory_ + subdirectory;
+        if (mkdir(path.c_str(), 0777) && errno != EEXIST)
+            throw_errno("Could not create directory '" + path + "'");
+    }
+    // Write the Markdown report last since it refers to the other files
+    for (auto const& picture: pictures_)
+        write_file(picture.first, picture.second);
+    write_file(directory_ + "/html/" + name_ + ".html", out_.str());
+    write_file(directory_ + "/" + name_ + ".md", md_.str());
+}
+
+void Svg::write_file(string const& name, string const& content) {
+    string const name_tmp = name + "." + HOSTNAME + ".new";
+    ofstream fh;
+    fh.exceptions(ofstream::failbit | ofstream::badbit);
     try {
-        svg_fh.open(svg_file_tmp, ofstream::out);
-        svg_fh << *this;
-        svg_fh.close();
-        int rc = rename(svg_file_tmp.c_str(), svg_file.c_str());
-        if (rc)
+        fh.open(name_tmp, ofstream::out);
+        fh << content;
+        fh.close();
+        if (rename(name_tmp.c_str(), name.c_str()))
             throw(system_error(errno, system_category(),
-                               "Could not rename '" + svg_file_tmp + "' to '" +
-                               svg_file + "'"));
+                               "Could not rename '" + name_tmp + "' to '" +
+                               name + "'"));
     } catch(exception& e) {
-        rm_file(svg_file_tmp);
+        rm_file(name_tmp);
         throw;
     }
 }
