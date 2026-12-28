@@ -2795,37 +2795,58 @@ void NextEntry::init() {
         }
 }
 
-PosSet NextEntry::jumps(PosSet const& set, PosSet const& occupied) const {
-    PosSet result =
-        (set.shift< 2, 0>() & occupied.shift< 1, 0>()) |
-        (set.shift<-2, 0>() & occupied.shift<-1, 0>()) |
-        (set.shift< 0, 2>() & occupied.shift< 0, 1>()) |
-        (set.shift< 0,-2>() & occupied.shift< 0,-1>());
-    if (RULES >= 6)
-        result = result |
-            (set.shift< 2,-2>() & occupied.shift< 1,-1>()) |
-            (set.shift<-2, 2>() & occupied.shift<-1, 1>());
-    if (RULES == 8)
-        result = result |
-            (set.shift< 2, 2>() & occupied.shift< 1, 1>()) |
-            (set.shift<-2,-2>() & occupied.shift<-1,-1>());
+NextEntry::Jumpees::Jumpees(PosSet const& occupied):
+    right_{occupied.slide< 1, 0>().no_wrap<1>()},
+    left_ {occupied.slide<-1, 0>().no_wrap<-1>()},
+    down_ {occupied.slide< 0, 1>().no_wrap<0>()},
+    up_   {occupied.slide< 0,-1>().no_wrap<0>()} {
+    if (RULES >= 6) {
+        up_right_  = occupied.slide< 1,-1>().no_wrap<1>();
+        down_left_ = occupied.slide<-1, 1>().no_wrap<-1>();
+    }
+    if (RULES == 8) {
+        down_right_ = occupied.slide< 1, 1>().no_wrap<1>();
+        up_left_    = occupied.slide<-1,-1>().no_wrap<-1>();
+    }
+}
+
+PosSet NextEntry::Jumpees::jumps_x(PosSet const& set) const {
+    return (set.jump<1, 0>() & right_) | (set.jump<-1, 0>() & left_);
+}
+
+PosSet NextEntry::Jumpees::jumps_y(PosSet const& set) const {
+    return (set.jump<0, 1>() & down_) | (set.jump<0, -1>() & up_);
+}
+
+PosSet NextEntry::Jumpees::jumps_xy(PosSet const& set) const {
+    return (set.jump<1, -1>() & up_right_) | (set.jump<-1, 1>() & down_left_);
+}
+
+PosSet NextEntry::Jumpees::jumps_xy_(PosSet const& set) const {
+    return (set.jump<1, 1>() & down_right_) | (set.jump<-1, -1>() & up_left_);
+}
+
+PosSet NextEntry::jumps(PosSet const& set, Jumpees const& jumpees) const {
+    PosSet result = jumpees.jumps_x(set) | jumpees.jumps_y(set);
+    if (RULES >= 6) result = result | jumpees.jumps_xy(set);
+    if (RULES == 8) result = result | jumpees.jumps_xy_(set);
     return result & board_;
 }
 
 PosSet NextEntry::slides(PosSet const& set) const {
     PosSet result =
-        set.shift<1, 0>() | set.shift<-1, 0>() |
-        set.shift<0, 1>() | set.shift< 0,-1>();
+        set.slide<1, 0>() | set.slide<-1, 0>() |
+        set.slide<0, 1>() | set.slide< 0,-1>();
     if (RULES >= 6)
-        result = result | set.shift<1,-1>() | set.shift<-1, 1>();
+        result = result | set.slide<1,-1>() | set.slide<-1, 1>();
     if (RULES == 8)
-        result = result | set.shift<1, 1>() | set.shift<-1,-1>();
+        result = result | set.slide<1, 1>() | set.slide<-1,-1>();
     return result & board_;
 }
 
-PosSet NextEntry::reachable(PosSet set, PosSet const& occupied, PosSet const& land) const {
+PosSet NextEntry::reachable(PosSet set, Jumpees const& jumpees, PosSet const& land) const {
     while (true) {
-        PosSet const added = (jumps(set, occupied) & land) - set;
+        PosSet const added = (jumps(set, jumpees) & land) - set;
         if (added.empty()) return set;
         set = set | added;
     }
@@ -2833,43 +2854,46 @@ PosSet NextEntry::reachable(PosSet set, PosSet const& occupied, PosSet const& la
 
 PosSet NextEntry::connections(PosSet const& from, PosSet const& to) const {
     PosSet result =
-        (from.shift< 1, 0>() & to.shift<-1, 0>()) |
-        (from.shift<-1, 0>() & to.shift< 1, 0>()) |
-        (from.shift< 0, 1>() & to.shift< 0,-1>()) |
-        (from.shift< 0,-1>() & to.shift< 0, 1>());
+        (from.slide< 1, 0>() & to.slide<-1, 0>()) |
+        (from.slide<-1, 0>() & to.slide< 1, 0>()) |
+        (from.slide< 0, 1>() & to.slide< 0,-1>()) |
+        (from.slide< 0,-1>() & to.slide< 0, 1>());
     if (RULES == 6)
         result = result |
-            (from.shift< 1,-1>() & to.shift<-1, 1>()) |
-            (from.shift<-1, 1>() & to.shift< 1,-1>());
+            (from.slide< 1,-1>() & to.slide<-1, 1>()) |
+            (from.slide<-1, 1>() & to.slide< 1,-1>());
     if (RULES == 8)
         // A soldier can jump over the same jumpee along both diagonals during
         // one move. So any two corners can be connected
         result = result |
-            ((from.shift<1, 1>() | from.shift<1,-1>() | from.shift<-1, 1>() | from.shift<-1,-1>()) &
-             (  to.shift<1, 1>() |   to.shift<1,-1>() |   to.shift<-1, 1>() |   to.shift<-1,-1>()));
+            ((from.slide<1, 1>() | from.slide<1,-1>() | from.slide<-1, 1>() | from.slide<-1,-1>()) &
+             (  to.slide<1, 1>() |   to.slide<1,-1>() |   to.slide<-1, 1>() |   to.slide<-1,-1>()));
     return result & board_;
 }
 
-bool NextEntry::red_possible(Position const& position, Lines const* missing, uint nr, uint red_on_base) const {
+NextEntry::Goal NextEntry::goal(PosSet const& outside, Lines lines, PosSet const& empty) const {
     // How many soldiers need how many extra jumpees
     array<uint8_t, 17> count;
     array<uint8_t, MAX_ARMY> needed;
+    array<Lines, MAX_ARMY> missing;
     count.fill(0);
-    for (uint i=0; i<nr; ++i) {
-        needed[i] = missing[i] ? missing_jumpees(missing[i]) : 0;
-        ++count[needed[i]];
-    }
+    uint nr = 0;
+    outside.any_of([&](Coord pos) {
+        missing[nr] = pos.lines_needed() & ~lines;
+        needed[nr] = missing[nr] ? missing_jumpees(missing[nr]) : 0;
+        ++count[needed[nr]];
+        ++nr;
+        return false;
+    });
 
-    // Positions where the new jumpee is in time for every soldier
-    PosSet targets = position.empty;
-    bool urgent = false;
+    Goal goal{empty, false};
     for (uint n=0, sum=0; sum < nr; sum += count[n], ++n) {
         if (n <= sum || !count[n]) continue;
+        goal.urgent = true;
         // One of the soldiers that need n jumpees must enter after at most
         // sum+1 red moves
-        if (n > sum+1) return false;
+        if (n > sum+1) return Goal{PosSet{}, true};
         // So each of these red moves must add a jumpee for that soldier
-        urgent = true;
         PosSet useful;
         for (uint i=0; i<nr; ++i) {
             if (needed[i] != n) continue;
@@ -2886,98 +2910,159 @@ bool NextEntry::red_possible(Position const& position, Lines const* missing, uin
             restrict_to(missing[i] >> LINES_DIAGONAL,     &diagonal_[0]);
             useful = useful | useful_soldier;
         }
-        targets = targets & useful;
-        if (targets.empty()) return false;
+        goal.targets = goal.targets & useful;
     }
+    return goal;
+}
 
+bool NextEntry::allow_entry(Goal& goal, PosSet const& outside, PosSet const& blue, Jumpees const& jumpees) const {
     // Red can still leave any position, so only blue soldiers block a jump
-    PosSet const land    = board_ - position.blue;
-    PosSet const outside = position.blue - red_base_;
-    PosSet const holes   = red_base_ - position.blue;
-    PosSet const sources = reachable(holes, position.occupied, land);
-    bool const can_enter = !((jumps(sources, position.occupied) | slides(holes)) & outside).empty();
-    if (can_enter) {
-        if (!urgent) return true;
-    } else {
-        // The new jumpee must also open a path to the red base
-        targets = targets & connections(sources, reachable(outside, position.occupied, land));
-        if (targets.empty()) return false;
+    PosSet const land    = board_ - blue;
+    PosSet const holes   = red_base_ - blue;
+    PosSet const sources = reachable(holes, jumpees, land);
+    if (!((jumps(sources, jumpees) | slides(holes)) & outside).empty()) return true;
+    goal.targets = goal.targets & connections(sources, reachable(outside, jumpees, land));
+    return false;
+}
+
+bool NextEntry::red_possible(PosSet const& blue, PosSet const& red, Goal goal, uint nr, uint red_on_base, int depth) const {
+    PosSet const occupied = blue | red;
+    PosSet const empty    = board_ - occupied;
+    goal.targets = goal.targets & empty;
+    if (goal.targets.empty()) return false;
+    Jumpees const jumpees{occupied};
+    if (allow_entry(goal, blue - red_base_, blue, jumpees) && !goal.urgent) return true;
+
+    // There are nr red moves left, and every red soldier on the red base needs
+    // one of them to leave
+    PosSet const movers = nr > red_on_base ? red : red & red_base_;
+    if (depth <= 0)
+        return !((slides(movers) | reachable(movers, jumpees, empty)) & goal.targets).empty();
+
+    // If no blue soldier can enter yet, the red move must open a way in. Either
+    // it adds the jumpee that connects the positions near the red base to those
+    // near a blue soldier, or it leaves a position that was in the way
+    PosSet connect  = board_;
+    PosSet blockers = movers;
+    PosSet const outside     = blue - red_base_;
+    PosSet const holes       = red_base_ & empty;
+    PosSet const inner       = reachable(holes, jumpees, empty);
+    PosSet const inner_jumps = jumps(inner, jumpees);
+    if (((inner_jumps | slides(holes)) & outside).empty()) {
+        PosSet const outer = reachable(outside, jumpees, empty);
+        connect  = connections(inner, outer);
+        blockers = movers & (inner_jumps | jumps(outer, jumpees) | red_base_);
+        if (blockers.empty()) goal.targets = goal.targets & connect;
     }
 
-    // Can red get there? There are nr red moves left, and every red soldier on
-    // the red base needs one of them to leave
-    PosSet const movers = nr > red_on_base ? position.red : position.red & red_base_;
-    if (!(slides(movers) & targets).empty()) return true;
-    return !(reachable(movers, position.occupied, position.empty) & targets).empty();
+    return goal.targets.any_of([&](Coord to) {
+        PosSet const target{to};
+        // Jumps can be reversed, so look from the target which soldiers can come
+        PosSet const sources = reachable(target, jumpees, empty);
+        return ((jumps(sources, jumpees) | slides(target)) & (connect.get(to) ? movers : blockers)).any_of([&](Coord from) {
+            uint const on_base = red_on_base - from.base_red() + to.base_red();
+            PosSet const soldier{from};
+            return blue_possible(blue, (red - soldier) | target, nr, on_base, depth-1);
+        });
+    });
+}
+
+bool NextEntry::blue_possible(PosSet const& blue, PosSet const& red, uint nr, uint red_on_base, int depth) const {
+    // There are nr-1 red moves left, and every red soldier on the red base needs
+    // one of them to leave
+    if (red_on_base >= nr) return false;
+
+    PosSet const occupied = blue | red;
+    PosSet const empty    = board_ - occupied;
+    PosSet const outside  = blue - red_base_;
+    PosSet const holes    = red_base_ & empty;
+    Jumpees const jumpees{occupied};
+    PosSet const sources  = reachable(holes, jumpees, empty);
+    PosSet const entering = (jumps(sources, jumpees) | slides(holes)) & outside;
+    if (nr == 1) return !entering.empty();
+
+    Lines const lines_red = red.lines();
+    PosSet const movers = nr-1 > red_on_base ? red : red & red_base_;
+    return entering.any_of([&](Coord from) {
+        PosSet const soldier{from};
+        PosSet const blue_left    = blue - soldier;
+        PosSet const outside_left = outside - soldier;
+
+        // First ignore which hole this soldier takes: use every hole as a jumpee
+        // without letting it block anything
+        Jumpees const jumpees_left{(occupied - soldier) | holes};
+        PosSet const empty_left    = empty | soldier;
+        Goal next = goal(outside_left, lines_red | blue_left.lines(), empty_left);
+        if (next.targets.empty()) return false;
+        if (!allow_entry(next, outside_left, blue_left, jumpees_left) || next.urgent) {
+            next.targets = next.targets &
+                (slides(movers) | reachable(movers, jumpees_left, empty_left));
+            if (next.targets.empty()) return false;
+        }
+        if (depth <= 0) return true;
+
+        // Then try all holes the soldier can reach
+        PosSet const to = (reachable(soldier, jumpees, empty) | slides(soldier)) & holes;
+        return to.any_of([&](Coord hole) {
+            PosSet entered = blue_left;
+            entered.set(hole);
+            return red_possible(entered, red, next, nr-1, red_on_base, depth-1);
+        });
+    });
 }
 
 bool NextEntry::red_to_move(Army const& blue, Army const& red, uint moved, Coord pos) const {
-    Position position;
-    Lines lines = 0;
-    uint red_on_base = 0;
-    for (auto const r: red) {
-        position.red.set(r);
-        lines |= r.lines();
-        red_on_base += r.base_red();
-    }
-    for (uint i=0; i<ARMY; ++i) {
-        Coord const b = i == moved ? pos : blue[i];
-        position.blue.set(b);
-        lines |= b.lines();
-    }
-    position.occupied = position.blue | position.red;
-    position.empty    = board_ - position.occupied;
-
-    array<Lines, MAX_ARMY> missing;
-    uint nr = 0;
-    for (uint i=0; i<ARMY; ++i) {
-        Coord const b = i == moved ? pos : blue[i];
-        if (!b.base_red()) missing[nr++] = b.lines_needed() & ~lines;
-    }
-    return red_possible(position, &missing[0], nr, red_on_base);
-}
-
-bool NextEntry::blue_to_move(Army const& blue, Army const& red, uint moved, Coord pos) const {
     PosSet blue_set, red_set;
-    Lines lines_red = 0;
-    uint red_on_base = 0;
     for (uint i=0; i<ARMY; ++i) {
-        blue_set.set(blue[i]);
-        Coord const r = i == moved ? pos : red[i];
-        red_set.set(r);
-        lines_red   |= r.lines();
-        red_on_base += r.base_red();
+        blue_set.set(i == moved ? pos : blue[i]);
+        red_set.set(red[i]);
     }
     PosSet const occupied = blue_set | red_set;
-    PosSet const empty    = board_ - occupied;
-    PosSet const holes    = red_base_ & empty;
-    PosSet const sources  = reachable(holes, occupied, empty);
-    PosSet const entering = jumps(sources, occupied) | slides(holes);
+    PosSet const outside  = blue_set - red_base_;
+    return red_possible(blue_set, red_set,
+                        goal(outside, occupied.lines(), board_ - occupied),
+                        outside.count(), (red_set & red_base_).count(),
+                        DEPTH_RED);
+}
 
+NextEntry::Source::Source(Army const& blue_army, Army const& red_army) {
     for (uint i=0; i<ARMY; ++i) {
-        if (blue[i].base_red() || !entering.get(blue[i])) continue;
-
-        // Let this soldier enter. Which hole it takes does not matter: use every
-        // hole as a jumpee without letting it block anything
-        PosSet soldier;
-        soldier.set(blue[i]);
-        Position position;
-        position.blue     = blue_set - soldier;
-        position.red      = red_set;
-        position.occupied = (occupied - soldier) | holes;
-        position.empty    = empty | soldier;
-
-        Lines lines = lines_red;
-        for (uint j=0; j<ARMY; ++j)
-            if (j != i) lines |= blue[j].lines();
-        array<Lines, MAX_ARMY> missing;
-        uint nr = 0;
-        for (uint j=0; j<ARMY; ++j)
-            if (j != i && !blue[j].base_red())
-                missing[nr++] = blue[j].lines_needed() & ~lines;
-        if (red_possible(position, &missing[0], nr, red_on_base)) return true;
+        blue.set(blue_army[i]);
+        red.set(red_army[i]);
     }
-    return false;
+    hash_blue = blue.hash() * 3;
+}
+
+bool NextEntry::blue_to_move(Source const& source, Coord from, Coord to) const {
+    PosSet const& blue = source.blue;
+    PosSet const red = (source.red - PosSet{from}) | PosSet{to};
+
+    // Different red moves often lead to the same position
+    struct Cached {
+        PosSet blue, red;
+        bool possible;
+    };
+    static thread_local vector<Cached> cache(static_cast<size_t>(1) << CACHE_BITS);
+    Cached& cached = cache[(source.hash_blue + red.hash()) >> (64 - CACHE_BITS)];
+    if (((cached.blue ^ blue) | (cached.red ^ red)).empty())
+        return cached.possible;
+
+    cached.blue = blue;
+    cached.red  = red;
+    cached.possible =
+        blue_possible(blue, red,
+                      (blue - red_base_).count(), (red & red_base_).count(),
+                      DEPTH_BLUE);
+    return cached.possible;
+}
+
+PosSet NextEntry::red_targets(Source const& source) const {
+    PosSet const occupied = source.blue | source.red;
+    PosSet const outside  = source.blue - red_base_;
+    Goal next = goal(outside, occupied.lines(), board_ - occupied);
+    if (next.targets.empty()) return next.targets;
+    if (allow_entry(next, outside, source.blue, Jumpees{occupied}) && !next.urgent) return board_;
+    return next.targets;
 }
 
 NextEntry next_entry;

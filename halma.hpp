@@ -2690,85 +2690,222 @@ class Tables {
 
 extern Tables tables;
 
-// Set of board positions, one bitmask of columns per row
+// Set of board positions.
+// A jump changes x and y by 0 or 2, so it never changes whether x and y are odd.
+// This splits the 16x16 area in 4 parts of 8x8 positions with no jumps between
+// them. Each part is a 64 bit integer in which a jump is just a shift.
+//   Position (x,y) is bit y/2*8 + x/2 of part y%2*2 + x%2
 class PosSet {
   public:
-    PosSet(): rows_{} {}
-    inline void set(Coord const pos) { rows_[pos.y()] |= 1 << pos.x(); }
-    inline bool get(Coord const pos) const {
-        return rows_[pos.y()] >> pos.x() & 1;
-    }
+    PosSet(): parts_{} {}
+    // The set with only pos
+    explicit inline PosSet(Coord const pos):
+        parts_{(Parts{0, 1, 2, 3} == part(pos)) & (Parts{} + bit(pos))} {}
+    inline void set(Coord const pos) { parts_[part(pos)] |= bit(pos); }
+    inline bool get(Coord const pos) const { return parts_[part(pos)] & bit(pos); }
     inline bool empty() const {
-        auto const parts = reinterpret_cast<Parts>(rows_);
-        return !(parts[0] | parts[1] | parts[2] | parts[3]);
+        return !(parts_[0] | parts_[1] | parts_[2] | parts_[3]);
     }
-    inline PosSet operator|(PosSet const& set) const { return PosSet{rows_ | set.rows_}; }
-    inline PosSet operator&(PosSet const& set) const { return PosSet{rows_ & set.rows_}; }
+    inline PosSet operator|(PosSet const& set) const { return PosSet{parts_ | set.parts_}; }
+    inline PosSet operator&(PosSet const& set) const { return PosSet{parts_ & set.parts_}; }
+    inline PosSet operator^(PosSet const& set) const { return PosSet{parts_ ^ set.parts_}; }
     // Positions that are in this set but not in the other set
-    inline PosSet operator-(PosSet const& set) const { return PosSet{rows_ & ~set.rows_}; }
-    // All positions moved by (DX, DY). Positions that leave the 16x16 area are
-    // dropped, but the result can contain positions outside a smaller board
+    inline PosSet operator-(PosSet const& set) const { return PosSet{parts_ & ~set.parts_}; }
+    inline uint count() const {
+        return
+            __builtin_popcountll(parts_[0]) + __builtin_popcountll(parts_[1]) +
+            __builtin_popcountll(parts_[2]) + __builtin_popcountll(parts_[3]);
+    }
+    uint64_t hash() const {
+        uint64_t hash = 0;
+        for (uint i=0; i<4; ++i) {
+            hash = (hash ^ parts_[i]) * UINT64_C(0x9e3779b97f4a7c15);
+            hash ^= hash >> 32;
+        }
+        return hash;
+    }
+    // All lines that contain a position in this set
+    inline Lines lines() const;
+    // Call function(pos) for the positions in this set until one returns true.
+    // Returns whether that happened
+    template<class Function>
+    inline bool any_of(Function function) const {
+        for (uint i=0; i<4; ++i)
+            for (uint64_t part = parts_[i]; part; part &= part-1) {
+                uint const n = __builtin_ctzll(part);
+                if (function(Coord{n % 8 * 2 + i % 2, n / 8 * 2 + i / 2})) return true;
+            }
+        return false;
+    }
+    // All positions moved by (DX, DY) where DX and DY are -1, 0 or 1. Positions
+    // that leave the 16x16 area are dropped, but the result can contain
+    // positions outside a smaller board
     template<int DX, int DY>
-    inline PosSet shift() const {
-        Rows rows = rows_;
-        if (DY) rows = __builtin_shuffle(rows, Rows{}, Rows{
-                from(DY,  0), from(DY,  1), from(DY,  2), from(DY,  3),
-                from(DY,  4), from(DY,  5), from(DY,  6), from(DY,  7),
-                from(DY,  8), from(DY,  9), from(DY, 10), from(DY, 11),
-                from(DY, 12), from(DY, 13), from(DY, 14), from(DY, 15)});
-        return PosSet{DX >= 0 ? rows << max(DX, 0) : rows >> max(-DX, 0)};
+    inline PosSet slide() const {
+        // The part with the other kind of x and/or y
+        int const other = (DX ? 1 : 0) + (DY ? 2 : 0);
+        Parts parts = __builtin_shuffle(parts_, Parts{other, 1^other, 2^other, 3^other});
+        // x/2 changes when going right to an even x or going left to an odd x.
+        // The same holds for y
+        int64_t const x_even = DX > 0 ? 1 : 0, x_odd = DX < 0 ? 1 : 0;
+        int64_t const y_even = DY > 0 ? 8 : 0, y_odd = DY < 0 ? 8 : 0;
+        if (DX > 0 || DY > 0)
+            parts <<= Parts{x_even+y_even, y_even, x_even, 0};
+        if (DX < 0 || DY < 0)
+            parts >>= Parts{0, x_odd, y_odd, x_odd+y_odd};
+        if (DX > 0) parts &= Parts{NOT_LEFT, ~UINT64_C(0), NOT_LEFT, ~UINT64_C(0)};
+        if (DX < 0) parts &= Parts{~UINT64_C(0), NOT_RIGHT, ~UINT64_C(0), NOT_RIGHT};
+        return PosSet{parts};
+    }
+    // All positions moved by (2*DX, 2*DY) where DX and DY are -1, 0 or 1.
+    // A position that leaves the 16x16 area to the left or right comes back on
+    // the other side, so the caller must drop these
+    template<int DX, int DY>
+    inline PosSet jump() const {
+        int const n = DY*8 + DX;
+        return PosSet{n >= 0 ? parts_ << max(n, 0) : parts_ >> max(-n, 0)};
+    }
+    // Drop the positions where jump<DX, DY> can only come from the other side
+    template<int DX>
+    inline PosSet no_wrap() const {
+        return
+            DX > 0 ? PosSet{parts_ & NOT_LEFT} :
+            DX < 0 ? PosSet{parts_ & NOT_RIGHT} :
+            *this;
     }
   private:
-    using Rows  = uint16_t __attribute__((__vector_size__(32)));
     using Parts = uint64_t __attribute__((__vector_size__(32)));
 
-    explicit inline PosSet(Rows const& rows): rows_{rows} {}
-    // The row that moves to row y, or an empty row (16)
-    static constexpr uint16_t from(int dy, int y) {
-        return y >= dy && y-dy < 16 ? y-dy : 16;
+    // All positions of a part except x/2 = 0 or x/2 = 7
+    static uint64_t const NOT_LEFT  = UINT64_C(0xfefefefefefefefe);
+    static uint64_t const NOT_RIGHT = UINT64_C(0x7f7f7f7f7f7f7f7f);
+
+    explicit inline PosSet(Parts const& parts): parts_{parts} {}
+    static inline uint64_t part(Coord const pos) { return pos.y() % 2 * 2 + pos.x() % 2; }
+    static inline uint64_t bit (Coord const pos) {
+        return UINT64_C(1) << (pos.y() / 2 * 8 + pos.x() / 2);
+    }
+    // Bit n of the result tells if column n is used
+    static inline Lines columns(uint64_t part) {
+        part |= part >> 32;
+        part |= part >> 16;
+        part |= part >>  8;
+        return part & 0xff;
+    }
+    // Bit n of the result tells if row n is used
+    static inline Lines rows(uint64_t part) {
+        part |= part >> 4;
+        part |= part >> 2;
+        part |= part >> 1;
+        return (part & UINT64_C(0x0101010101010101)) * UINT64_C(0x0102040810204080) >> 56;
+    }
+    // Move bit n to bit 2*n
+    static inline Lines spread(Lines lines) {
+        lines = (lines | lines << 4) & 0x0f0f;
+        lines = (lines | lines << 2) & 0x3333;
+        return  (lines | lines << 1) & 0x5555;
     }
 
-    Rows rows_;
+    Parts parts_;
 };
 
-// Looks one or two moves ahead when every remaining blue move must take a blue
-// soldier from outside the red base onto it. All tests are optimistic: if they
-// return false the game cannot be won in time.
+Lines PosSet::lines() const {
+    Lines lines =
+        spread(columns(parts_[0] | parts_[2])) |
+        spread(columns(parts_[1] | parts_[3])) << 1 |
+        spread(rows(parts_[0] | parts_[1])) << LINES_ROW |
+        spread(rows(parts_[2] | parts_[3])) << (LINES_ROW+1);
+    if (RULES != 8) {
+        // x+y = 2 * (x/2+y/2) + x%2+y%2
+        uint64_t const even = parts_[0], middle = parts_[1] | parts_[2], odd = parts_[3];
+        for (uint y=0; y<8; ++y) {
+            lines |= spread(even   >> 8*y & 0xff) << (LINES_DIAGONAL + 2*y);
+            lines |= spread(middle >> 8*y & 0xff) << (LINES_DIAGONAL + 2*y + 1);
+            lines |= spread(odd    >> 8*y & 0xff) << (LINES_DIAGONAL + 2*y + 2);
+        }
+    }
+    return lines;
+}
+
+// Looks a few moves ahead when every remaining blue move must take a blue
+// soldier from outside the red base onto it. In that case a red move is only of
+// use if it provides a jumpee that is needed right now and if some blue soldier
+// can enter the red base on the next move. There are very few such red moves.
+//
+// If a test returns false the game cannot be won in time. If it returns true
+// nothing is known.
 class NextEntry {
   public:
     // Must be called after setting up tables
     void init() COLD;
-    // Red is to move after blue soldier nr moved went to pos.
-    // Can one red move both provide a jumpee that is needed right now and allow
-    // a blue soldier to enter the red base on the next move ?
-    NOINLINE bool red_to_move(Army const& blue, Army const& red, uint moved, Coord pos) const PURE HOT;
-    // Blue is to move after red soldier nr moved went to pos.
-    // Can a blue soldier enter the red base such that red_to_move is possible
-    // for the soldiers that remain ? At least 2 blue soldiers must be outside.
-    NOINLINE bool blue_to_move(Army const& blue, Army const& red, uint moved, Coord pos) const PURE HOT;
+    // Red is to move after blue soldier nr moved went to pos
+    NOINLINE bool red_to_move(Army const& blue, Army const& red, uint moved, Coord pos) const HOT;
+
+    // A position from which many red moves are tried
+    struct Source {
+        Source() {}
+        Source(Army const& blue, Army const& red) HOT;
+
+        PosSet blue, red;
+        uint64_t hash_blue;
+    };
+    // Red is to move. The game can only be won in time if red moves to one of
+    // the returned positions (or passes if the result contains a red position)
+    NOINLINE PosSet red_targets(Source const& source) const HOT;
+    // Blue is to move after a red soldier moved from position from to position to
+    NOINLINE bool blue_to_move(Source const& source, Coord from, Coord to) const HOT;
   private:
-    // The situation before a red move
-    struct Position {
-        PosSet blue;
-        PosSet red;
-        // Positions that can be used as jumpee
-        PosSet occupied;
-        // Empty positions
-        PosSet empty;
+    // Number of moves to look ahead after the next one
+    static int const DEPTH_RED  = 3;
+    static int const DEPTH_BLUE = 4;
+    static uint const CACHE_BITS = 15;
+
+    // What the next red move must achieve
+    struct Goal {
+        // The move must go to one of these positions
+        PosSet targets;
+        // Whether red must move to one of the targets even if a blue soldier can
+        // already enter the red base
+        bool urgent;
+    };
+
+    // The jumpees on the board, prepared for looking up jumps
+    class Jumpees {
+      public:
+        inline explicit Jumpees(PosSet const& occupied);
+        // Do the jumps in both directions of an axis
+        inline PosSet jumps_x  (PosSet const& set) const;
+        inline PosSet jumps_y  (PosSet const& set) const;
+        inline PosSet jumps_xy (PosSet const& set) const;
+        inline PosSet jumps_xy_(PosSet const& set) const;
+      private:
+        // The positions next to a jumpee in each direction
+        PosSet right_, left_, down_, up_, up_right_, down_left_, down_right_, up_left_;
     };
 
     // All positions one jump away from a position in the set
-    inline PosSet jumps(PosSet const& set, PosSet const& occupied) const PURE;
+    inline PosSet jumps(PosSet const& set, Jumpees const& jumpees) const;
     // All positions one slide away from a position in the set
-    inline PosSet slides(PosSet const& set) const PURE;
+    inline PosSet slides(PosSet const& set) const;
     // Extend a set with everything that can be reached by jumps that land on
     // positions in land
-    inline PosSet reachable(PosSet set, PosSet const& occupied, PosSet const& land) const PURE;
+    inline PosSet reachable(PosSet set, Jumpees const& jumpees, PosSet const& land) const;
     // All positions where a jumpee allows a jump from one set to the other
-    inline PosSet connections(PosSet const& from, PosSet const& to) const PURE;
-    // missing are the lines without jumpee for each of the nr blue soldiers
-    // outside the red base
-    bool red_possible(Position const& position, Lines const* missing, uint nr, uint red_on_base) const PURE;
+    inline PosSet connections(PosSet const& from, PosSet const& to) const;
+
+    // Red is to move and the blue soldiers in outside still have to enter the
+    // red base. lines are the lines with a jumpee, empty the empty positions
+    Goal goal(PosSet const& outside, Lines lines, PosSet const& empty) const;
+    // Restrict goal.targets such that a blue soldier can enter after the red move.
+    // Returns true if a blue soldier can also enter without that move.
+    //   blue:     positions a blue soldier cannot use
+    bool allow_entry(Goal& goal, PosSet const& outside, PosSet const& blue, Jumpees const& jumpees) const;
+
+    // Test if the game can still be won in time when red or blue is to move.
+    //   nr:          number of blue soldiers outside the red base
+    //   red_on_base: number of red soldiers on the red base
+    bool red_possible (PosSet const& blue, PosSet const& red, Goal goal, uint nr, uint red_on_base, int depth) const;
+    bool blue_possible(PosSet const& blue, PosSet const& red,            uint nr, uint red_on_base, int depth) const;
 
     PosSet board_;
     PosSet red_base_;

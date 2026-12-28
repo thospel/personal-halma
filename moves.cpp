@@ -308,6 +308,21 @@ Statistics NAME(uint thid,
             }
 #endif // BLUE_TO_MOVE
 
+#if !BLUE_TO_MOVE
+            // Only used if all blue moves must be from off base to on base:
+            // The positions red may move to
+            PosSet red_targets;
+            NextEntry::Source source;
+            if (blue_base_only) {
+                source = NextEntry::Source{blue, red};
+                red_targets = next_entry.red_targets(source);
+                if (red_targets.empty()) {
+                    if (VERBOSE) logger << "  Prune no blue soldier can enter in time\n" << flush;
+                    continue;
+                }
+            }
+#endif // !BLUE_TO_MOVE
+
             // Finally, finally we are going to do the actual moves
             ArmyPos armyE, armyESymmetric;
             for (uint a=0; a<ARMY; ++a) {
@@ -438,6 +453,16 @@ Statistics NAME(uint thid,
                 for (int i=1; i < nr_reachable; ++i) {
                     // army[a] = Coord{reachable[i]};
                     auto const val = reachable[i];
+#if !BLUE_TO_MOVE
+                    if (blue_base_only && !red_targets.get(val)) {
+                        if (VERBOSE) {
+                            logger << "   Move " << soldier << " to " << val << "\n";
+                            logger << "   Prune red move does not help blue in time\n";
+                            logger.flush();
+                        }
+                        continue;
+                    }
+#endif // !BLUE_TO_MOVE
                     if (false)
                         logger << image.str(soldier, val, BLUE_TO_MOVE ? BLUE : RED) << flush;
 #if BLUE_TO_MOVE
@@ -710,8 +735,7 @@ Statistics NAME(uint thid,
                                 }
                                 continue;
                             }
-                            if (off_base_from > 1 &&
-                                !next_entry.blue_to_move(blue, red, a, val)) {
+                            if (!next_entry.blue_to_move(source, soldier, val)) {
                                 if (VERBOSE) {
                                     logger << "   Move " << soldier << " to " << val << "\n";
                                     logger << "   Prune no blue soldier can enter in time\n";
