@@ -237,12 +237,12 @@ Statistics NAME(uint thid,
             if (VERBOSE)
                 logger << "  From: [" << blue_id << ", " << red_id << ", " << symmetry << "] " << available_moves << " moves\n" << image << flush;
 
+            // Also consider blue soldiers on the red base. Red can jump over
+            // them and get closer to the other blue soldiers by more than 1
             Nbits Ndistance_army = tables.Ninfinity();
-            for (auto const b: blue) {
-                if (b.base_red()) continue;
+            for (auto const b: blue)
                 for (auto const r: red)
                     Ndistance_army |= tables.Ndistance(b, r);
-            }
             int const distance_army = __builtin_clz(Ndistance_army);
 
             if (VERBOSE) {
@@ -485,9 +485,9 @@ Statistics NAME(uint thid,
                             }
                             edge_c += val.edge_red();
                             Ndistance_r |=  val.Ndistance_base_red();
-                            for (auto const r: red)
-                                Ndistance_a |= tables.Ndistance(val, r);
                         }
+                        for (auto const r: red)
+                            Ndistance_a |= tables.Ndistance(val, r);
                         int const distance_red  = __builtin_clz(Ndistance_r);
                         int const distance_army = __builtin_clz(Ndistance_a);
                         int const pre_moves = min(distance_army / 2, distance_red);
@@ -528,10 +528,8 @@ Statistics NAME(uint thid,
                         // We won't notice an increase in army distance, but
                         // these are rare and will be discovered in the late
                         // prune
-                        for (auto const b: blue) {
-                            if (b.base_red()) continue;
+                        for (auto const b: blue)
                             Ndistance_a |= tables.Ndistance(val, b);
-                        }
                         int distance_army = __builtin_clz(Ndistance_a);
                         int pre_moves = min((distance_army + 1) / 2, distance_red);
                         int blue_moves = max(pre_moves, extra_moves_from) + off_base_from;
