@@ -313,7 +313,9 @@ Statistics NAME(uint thid,
             // The positions red may move to
             PosSet red_targets;
             NextEntry::Source source;
-            if (blue_base_only) {
+            // The backtrack does not use NextEntry (here and below). NextEntry only
+            // rejects positions that cannot be won, so leaving it out is safe
+            if (!BACKTRACK && blue_base_only) {
                 source = NextEntry::Source{blue, red};
                 red_targets = next_entry.red_targets(source);
                 if (red_targets.empty()) {
@@ -454,7 +456,7 @@ Statistics NAME(uint thid,
                     // army[a] = Coord{reachable[i]};
                     auto const val = reachable[i];
 #if !BLUE_TO_MOVE
-                    if (blue_base_only && !red_targets.get(val)) {
+                    if (!BACKTRACK && blue_base_only && !red_targets.get(val)) {
                         if (VERBOSE) {
                             logger << "   Move " << soldier << " to " << val << "\n";
                             logger << "   Prune red move does not help blue in time\n";
@@ -574,7 +576,7 @@ Statistics NAME(uint thid,
                                 }
                                 continue;
                             }
-                            if (!next_entry.red_to_move(blue, red, a, val)) {
+                            if (!BACKTRACK && !next_entry.red_to_move(blue, red, a, val)) {
                                 if (VERBOSE) {
                                     logger << "   Move " << soldier << " to " << val << "\n";
                                     logger << "   Prune no blue soldier can enter in time\n";
@@ -735,7 +737,7 @@ Statistics NAME(uint thid,
                                 }
                                 continue;
                             }
-                            if (!next_entry.blue_to_move(source, soldier, val)) {
+                            if (!BACKTRACK && !next_entry.blue_to_move(source, soldier, val)) {
                                 if (VERBOSE) {
                                     logger << "   Move " << soldier << " to " << val << "\n";
                                     logger << "   Prune no blue soldier can enter in time\n";
