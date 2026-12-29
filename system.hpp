@@ -105,6 +105,8 @@ bool const DEBUG_MALLOC = false;
 
 extern bool FATAL;
 
+// There is no fundamental limit. Just make up *SOME* bound
+uint const THREADS_MAX = 256;
 extern uint nr_threads;
 extern thread_local uint tid;
 extern std::atomic<uint> signal_generation;

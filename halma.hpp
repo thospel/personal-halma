@@ -145,9 +145,6 @@ extern bool california_blue;
 extern bool unidirectional_red;
 extern int example;
 
-// There is no fundamental limit. Just make up *SOME* bound
-uint const THREADS_MAX = 256;
-
 const char letters[] = "abcdefghijklmnopqrstuvwxyz";
 
 uint64_t const SEED = 123456789;
@@ -2721,7 +2718,7 @@ class PosSet {
     }
     // The set of the positions in an army
     explicit PosSet(Army const& army);
-    inline void set(Coord const pos) {
+    void set(Coord const pos) {
         vectors_[part(pos) / (4/NR)][part(pos) % (4/NR)] |= bit(pos);
     }
     inline bool get(Coord const pos) const { return parts(part(pos)) & bit(pos); }
@@ -2989,6 +2986,124 @@ class Jumpees {
     PosSet right_, left_, down_, up_, up_right_, down_left_, down_right_, up_left_;
 };
 
+// A set of red armies: all armies that have a soldier on every position in sure
+// and no soldiers outside possible. So sure is a subset of possible
+struct RedArmies {
+    PosSet sure, possible;
+};
+
+// A reason why blue cannot win in time with a certain blue army. It holds for
+// every red army without soldiers on the positions in absent and with soldiers
+// on all positions in present. Then trying the next moves is not needed.
+// It is only used if every remaining blue move must enter the red base. Then the
+// blue army decides how many moves are left, so the reason never becomes invalid
+struct Reason {
+    PosSet absent, present;
+
+    inline bool holds(PosSet const& red) const {
+        return ((red & absent) | (present - red)).empty();
+    }
+};
+
+// The most recently used reasons for one blue army
+class Reasons {
+  public:
+    // Forget everything and start with a new blue army
+    void start(PosSet const& blue) COLD;
+    PosSet const& blue() const { return blue_; }
+
+    // Whether blue cannot win against this red army for a known reason
+    bool explains(PosSet const& red) HOT;
+    // Blue cannot win against this red army. This was found by looking at
+    // nr_positions positions. Returns true if it is time to look for a reason
+    bool failed(PosSet const& red, uint64_t nr_positions);
+    void add(Reason const& reason);
+    // Subtract the price of a search for a reason that looked at nr_positions
+    // positions
+    void pay(uint nr_positions) { credit_ -= static_cast<int64_t>(PRICE) * nr_positions; }
+
+    // Reasons that already hold before red moves
+    struct Holding {
+        // Returns which of the positions in from are worth trying as the start of a
+        // red move to position to
+        inline PosSet sources(PosSet from, Coord to) const {
+            for (uint i=0; i<nr; ++i)
+                if (!reasons[i].absent.get(to)) from = from & reasons[i].present;
+            return from;
+        }
+        uint nr = 0;
+        array<Reason, 8> reasons;
+    };
+    // Red is to move. A reason that holds before the move also holds after the
+    // move, unless red moves to one of its absent positions or away from one of
+    // its present positions. Drop the targets that are useless because of that
+    void restrict_targets(PosSet const& red, PosSet& targets, Holding& holding) HOT;
+
+    // All positions on the board, first the ones that differ most between the red
+    // armies seen. Returns the number of positions
+    using Order = array<Coord, MAX_X*MAX_Y>;
+    uint order(Order& positions) const COLD;
+  private:
+    static uint const NR_REASONS = 100;
+    // Number of red armies used to decide the order of the positions
+    static uint const SEEN_MIN = 16, SEEN_MAX = 256;
+    // Only look for a reason if that costs at most 1/PRICE of the work already
+    // done for this blue army
+    static uint const PRICE = 10;
+
+    void to_front(uint i);
+
+    PosSet blue_;
+    // Work done for this blue army minus the price of all searches for a reason.
+    // There is no new search while this is negative
+    int64_t credit_;
+    uint seen_, size_;
+    // How often a red soldier was seen on each position
+    array<uint16_t, MAX_X*MAX_Y> count_;
+    // Most recently used first
+    array<Reason, NR_REASONS> reasons_;
+};
+
+// The reasons one thread remembers, organized like a processor cache. The hash of
+// a blue army selects a group of WAYS places. A new blue army takes the place in
+// its group that was not used for the longest time
+class ReasonCache {
+    struct Place {
+        Reasons reasons;
+        uint claims = 0;
+    };
+  public:
+    // Claims the reasons for a blue army as long as it exists. The place in the
+    // cache is not given to another blue army during that time
+    class Claim {
+      public:
+        inline Claim(ReasonCache& cache, PosSet const& blue): place_{cache.find(blue)} { ++place_.claims; }
+        inline ~Claim() { --place_.claims; }
+        Claim(Claim const&) = delete;
+        Claim& operator=(Claim const&) = delete;
+        inline Reasons* operator->() const { return &place_.reasons; }
+        inline Reasons& operator*()  const { return place_.reasons; }
+      private:
+        Place& place_;
+    };
+  private:
+    static uint const GROUP_BITS = 6;
+    static uint const WAYS = 8;
+
+    // The hashes of a group fill one cache line
+    struct alignas(64) Group {
+        // 0 for a place that was never used
+        array<uint64_t, WAYS> hash;
+        array<uint64_t, WAYS> last_use;
+    };
+
+    Place& find(PosSet const& blue) HOT;
+
+    uint64_t now_ = 0;
+    array<Group, 1 << GROUP_BITS> groups_{};
+    array<array<Place, WAYS>, 1 << GROUP_BITS> places_;
+};
+
 // Looks a few moves ahead when every remaining blue move must take a blue
 // soldier from outside the red base onto it. In that case a red move is only of
 // use if it provides a jumpee that is needed right now and if some blue soldier
@@ -2997,7 +3112,17 @@ class Jumpees {
 // If a test returns false the game cannot be won in time. If it returns true
 // nothing is known.
 class NextEntry {
+    // Number of moves to look ahead after the next one: DEPTH_RED if red makes the
+    // next move, DEPTH_BLUE if blue does. After a blue move it does not pay to look
+    // further than the next red move, because blue_to_move() looks further ahead
+    // for each red move that is made
+    static int const DEPTH_RED  = 0;
+    static int const DEPTH_BLUE = 4;
   public:
+    // Maximum number of blue armies whose reasons are in use at the same time: the
+    // one blue starts with and one for each red move that is tried
+    static uint const NR_CLAIMS_MAX = 1 + DEPTH_BLUE/2;
+
     // Must be called after setting up tables
     void init() COLD;
     // Red is to move after blue soldier nr moved went to pos
@@ -3022,11 +3147,14 @@ class NextEntry {
     // Blue is to move after a red soldier moved from position from to position to
     NOINLINE bool blue_to_move(Source const& source, Coord from, Coord to) const HOT;
   private:
-    // Number of moves to look ahead after the next one
-    static int const DEPTH_RED  = 3;
-    static int const DEPTH_BLUE = 4;
-    // Each thread remembers 2^CACHE_BITS results, 40 bytes each
+    // Each thread remembers 2^CACHE_BITS results of blue_to_move(), 40 bytes each
     static uint const CACHE_BITS = 18;
+
+    // Maximum number of moves to look ahead when searching for a reason. More moves
+    // find more reasons, but these reasons are too expensive
+    static int const DEPTH_REASON = 2;
+    // Maximum number of positions to look at for one test during that search
+    static uint const REASON_POSITIONS = 200;
 
     // What the next red move must achieve
     struct Goal {
@@ -3058,8 +3186,34 @@ class NextEntry {
     // Test if the game can still be won in time when red or blue is to move.
     //   nr:          number of blue soldiers outside the red base
     //   red_on_base: number of red soldiers on the red base
-    bool red_possible (PosSet const& blue, PosSet const& red, Goal goal, uint nr, uint red_on_base, int depth) const;
-    bool blue_possible(PosSet const& blue, PosSet const& red,            uint nr, uint red_on_base, int depth) const;
+    //   work:        what the thread needs during the look-ahead
+    struct Work {
+        ReasonCache& reasons;
+        // Number of positions looked at
+        uint64_t nr_positions = 0;
+    };
+    bool red_possible (Work& work, PosSet const& blue, PosSet const& red, Goal goal, uint nr, uint red_on_base, int depth) const;
+    bool blue_possible(Work& work, PosSet const& blue, PosSet const& red,            uint nr, uint red_on_base, int depth) const;
+
+    // The same tests for a set of red armies. They return true if they would
+    // return true for any of these armies. They can also return true if that is
+    // not the case.
+    //   budget: number of positions that may still be looked at. If there are no
+    //           more the result is true
+    bool red_possible (PosSet const& blue, RedArmies const& red, Goal goal, uint nr, int depth, uint& budget) const;
+    bool blue_possible(PosSet const& blue, RedArmies const& red,            uint nr, int depth, uint& budget) const;
+
+    // Blue is to move and cannot win against red. Remember that, and look for the
+    // reason if that is worth it.
+    //   nr_positions: number of positions looked at to find out
+    void failed(Reasons& reasons, PosSet const& red, uint nr, uint64_t nr_positions) const;
+    // Make red as large as possible while blue_possible() stays false. Tries the
+    // positions from begin to end together, and if that fails each half
+    void extend(PosSet const& blue, RedArmies& red, Coord const* begin, Coord const* end,
+                uint nr, int depth, uint& nr_positions) const COLD;
+
+    // The reasons remembered by the current thread
+    static ReasonCache& reason_cache();
 
     PosSet board_;
     PosSet red_base_;

@@ -253,7 +253,7 @@ void signal_handler(int signum) {
           if (nr_threads > 1) --nr_threads;
           break;
         case SIGUSR2:
-          ++nr_threads;
+          if (nr_threads < THREADS_MAX) ++nr_threads;
           break;
         case SIGINT:
         case SIGTERM:
