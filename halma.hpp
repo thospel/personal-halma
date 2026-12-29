@@ -2695,31 +2695,69 @@ extern Tables tables;
 // This splits the 16x16 area in 4 parts of 8x8 positions with no jumps between
 // them. Each part is a 64 bit integer in which a jump is just a shift.
 //   Position (x,y) is bit y/2*8 + x/2 of part y%2*2 + x%2
+//
+// Without AVX2 there are no 32 byte integer instructions and gcc replaces them
+// by very slow code. In that case use two vectors of 16 bytes: parts 0 and 1 (y
+// is even) and parts 2 and 3 (y is odd)
 class PosSet {
+    friend class Jumpees;
   public:
-    PosSet(): parts_{} {}
-    // The set with only pos
-    explicit inline PosSet(Coord const pos):
-        parts_{(Parts{0, 1, 2, 3} == part(pos)) & (Parts{} + bit(pos))} {}
-    inline void set(Coord const pos) { parts_[part(pos)] |= bit(pos); }
-    inline bool get(Coord const pos) const { return parts_[part(pos)] & bit(pos); }
-    inline bool empty() const {
-        return !(parts_[0] | parts_[1] | parts_[2] | parts_[3]);
+    inline PosSet(): vectors_{} {}
+    // Copy per vector. Otherwise gcc can copy 2 vectors of 16 bytes as 1 vector of
+    // 32 bytes, and reading that just after writing the parts is very slow
+    inline PosSet(PosSet const& set) {
+        for (uint i=0; i<NR; ++i) vectors_[i] = set.vectors_[i];
     }
-    inline PosSet operator|(PosSet const& set) const { return PosSet{parts_ | set.parts_}; }
-    inline PosSet operator&(PosSet const& set) const { return PosSet{parts_ & set.parts_}; }
-    inline PosSet operator^(PosSet const& set) const { return PosSet{parts_ ^ set.parts_}; }
+    inline PosSet& operator=(PosSet const& set) {
+        for (uint i=0; i<NR; ++i) vectors_[i] = set.vectors_[i];
+        return *this;
+    }
+    // The set with only pos
+    explicit inline PosSet(Coord const pos) {
+        Vector const all = Vector{} + bit(pos);
+        uint64_t const p = part(pos);
+        for (uint i=0; i<NR; ++i)
+            vectors_[i] = all & (PART[i] == p);
+    }
+    // The set of the positions in an army
+    explicit PosSet(Army const& army);
+    inline void set(Coord const pos) {
+        vectors_[part(pos) / (4/NR)][part(pos) % (4/NR)] |= bit(pos);
+    }
+    inline bool get(Coord const pos) const { return parts(part(pos)) & bit(pos); }
+    inline bool empty() const {
+        return empty(NR == 2 ? vectors_[0] | vectors_[NR-1] : vectors_[0]);
+    }
+    inline PosSet operator|(PosSet const& set) const {
+        PosSet result = *this;
+        for (uint i=0; i<NR; ++i) result.vectors_[i] |= set.vectors_[i];
+        return result;
+    }
+    inline PosSet operator&(PosSet const& set) const {
+        PosSet result = *this;
+        for (uint i=0; i<NR; ++i) result.vectors_[i] &= set.vectors_[i];
+        return result;
+    }
+    inline PosSet operator^(PosSet const& set) const {
+        PosSet result = *this;
+        for (uint i=0; i<NR; ++i) result.vectors_[i] ^= set.vectors_[i];
+        return result;
+    }
     // Positions that are in this set but not in the other set
-    inline PosSet operator-(PosSet const& set) const { return PosSet{parts_ & ~set.parts_}; }
+    inline PosSet operator-(PosSet const& set) const {
+        PosSet result = *this;
+        for (uint i=0; i<NR; ++i) result.vectors_[i] &= ~set.vectors_[i];
+        return result;
+    }
     inline uint count() const {
         return
-            __builtin_popcountll(parts_[0]) + __builtin_popcountll(parts_[1]) +
-            __builtin_popcountll(parts_[2]) + __builtin_popcountll(parts_[3]);
+            __builtin_popcountll(parts(0)) + __builtin_popcountll(parts(1)) +
+            __builtin_popcountll(parts(2)) + __builtin_popcountll(parts(3));
     }
     uint64_t hash() const {
         uint64_t hash = 0;
         for (uint i=0; i<4; ++i) {
-            hash = (hash ^ parts_[i]) * UINT64_C(0x9e3779b97f4a7c15);
+            hash = (hash ^ parts(i)) * UINT64_C(0x9e3779b97f4a7c15);
             hash ^= hash >> 32;
         }
         return hash;
@@ -2731,56 +2769,162 @@ class PosSet {
     template<class Function>
     inline bool any_of(Function function) const {
         for (uint i=0; i<4; ++i)
-            for (uint64_t part = parts_[i]; part; part &= part-1) {
+            for (uint64_t part = parts(i); part; part &= part-1) {
                 uint const n = __builtin_ctzll(part);
                 if (function(Coord{n % 8 * 2 + i % 2, n / 8 * 2 + i / 2})) return true;
             }
         return false;
     }
-    // All positions moved by (DX, DY) where DX and DY are -1, 0 or 1. Positions
-    // that leave the 16x16 area are dropped, but the result can contain
-    // positions outside a smaller board
-    template<int DX, int DY>
-    inline PosSet slide() const {
-        // The part with the other kind of x and/or y
-        int const other = (DX ? 1 : 0) + (DY ? 2 : 0);
-        Parts parts = __builtin_shuffle(parts_, Parts{other, 1^other, 2^other, 3^other});
-        // x/2 changes when going right to an even x or going left to an odd x.
-        // The same holds for y
-        int64_t const x_even = DX > 0 ? 1 : 0, x_odd = DX < 0 ? 1 : 0;
-        int64_t const y_even = DY > 0 ? 8 : 0, y_odd = DY < 0 ? 8 : 0;
-        if (DX > 0 || DY > 0)
-            parts <<= Parts{x_even+y_even, y_even, x_even, 0};
-        if (DX < 0 || DY < 0)
-            parts >>= Parts{0, x_odd, y_odd, x_odd+y_odd};
-        if (DX > 0) parts &= Parts{NOT_LEFT, ~UINT64_C(0), NOT_LEFT, ~UINT64_C(0)};
-        if (DX < 0) parts &= Parts{~UINT64_C(0), NOT_RIGHT, ~UINT64_C(0), NOT_RIGHT};
-        return PosSet{parts};
+
+    // All positions with x and y swapped
+    PosSet mirror() const {
+        PosSet result;
+        for (uint i=0; i<4; ++i) {
+            // Parts 1 and 2 change places
+            uint const from = i % 2 * 2 + i / 2;
+            uint64_t part = parts(from);
+            auto const swap = [&part](int shift, uint64_t mask) {
+                uint64_t const changed = (part ^ part >> shift) & mask;
+                part ^= changed ^ changed << shift;
+            };
+            swap( 7, UINT64_C(0x00aa00aa00aa00aa));
+            swap(14, UINT64_C(0x0000cccc0000cccc));
+            swap(28, UINT64_C(0x00000000f0f0f0f0));
+            result.vectors_[i / (4/NR)][i % (4/NR)] = part;
+        }
+        return result;
     }
-    // All positions moved by (2*DX, 2*DY) where DX and DY are -1, 0 or 1.
-    // A position that leaves the 16x16 area to the left or right comes back on
-    // the other side, so the caller must drop these
-    template<int DX, int DY>
-    inline PosSet jump() const {
-        int const n = DY*8 + DX;
-        return PosSet{n >= 0 ? parts_ << max(n, 0) : parts_ >> max(-n, 0)};
+    // An arbitrary total order
+    inline bool operator<(PosSet const& set) const {
+        for (uint i=0; i<4; ++i)
+            if (parts(i) != set.parts(i)) return parts(i) < set.parts(i);
+        return false;
     }
-    // Drop the positions where jump<DX, DY> can only come from the other side
-    template<int DX>
-    inline PosSet no_wrap() const {
-        return
-            DX > 0 ? PosSet{parts_ & NOT_LEFT} :
-            DX < 0 ? PosSet{parts_ & NOT_RIGHT} :
-            *this;
+
+    // All positions moved by 1. Positions that leave the 16x16 area are dropped,
+    // but the result can contain positions outside a smaller board
+    inline PosSet right() const {
+        PosSet result;
+        for (uint i=0; i<NR; ++i) {
+            // Even x to odd x keeps x/2, odd x to even x increases x/2
+            Vector const other = other_x(vectors_[i]);
+            result.vectors_[i] = (other + (other & X_EVEN)) & (NOT_LEFT | ~X_EVEN);
+        }
+        return result;
+    }
+    inline PosSet left() const {
+        PosSet result;
+        for (uint i=0; i<NR; ++i) {
+            // Odd x to even x keeps x/2, even x to odd x decreases x/2
+            Vector const other = other_x(vectors_[i]);
+            result.vectors_[i] = (other & X_EVEN) | (other >> 1 & (NOT_RIGHT & ~X_EVEN));
+        }
+        return result;
+    }
+    inline PosSet down() const {
+        // Even y to odd y keeps y/2, odd y to even y increases y/2
+        PosSet result;
+#ifdef __AVX2__
+        result.vectors_[0] = Vector(__builtin_shuffle(
+            Bytes(vectors_[0]), Bytes{},
+            Bytes{32, 16, 17, 18, 19, 20, 21, 22, 32, 24, 25, 26, 27, 28, 29, 30,
+                   0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14, 15}));
+#else
+        result.vectors_[0] = row_down(vectors_[1]);
+        result.vectors_[1] = vectors_[0];
+#endif
+        return result;
+    }
+    inline PosSet up() const {
+        // Odd y to even y keeps y/2, even y to odd y decreases y/2
+        PosSet result;
+#ifdef __AVX2__
+        result.vectors_[0] = Vector(__builtin_shuffle(
+            Bytes(vectors_[0]), Bytes{},
+            Bytes{16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
+                   1,  2,  3,  4,  5,  6,  7, 32,  9, 10, 11, 12, 13, 14, 15, 32}));
+#else
+        result.vectors_[0] = vectors_[1];
+        result.vectors_[1] = row_up(vectors_[0]);
+#endif
+        return result;
+    }
+
+    // All positions moved by 2. A position that leaves the 16x16 area to the
+    // left or right comes back on the other side, so the caller must drop these
+    inline PosSet right2() const {
+        PosSet result;
+        for (uint i=0; i<NR; ++i) result.vectors_[i] = vectors_[i] + vectors_[i];
+        return result;
+    }
+    inline PosSet left2() const {
+        PosSet result;
+        for (uint i=0; i<NR; ++i) result.vectors_[i] = vectors_[i] >> 1;
+        return result;
+    }
+    inline PosSet down2() const {
+        PosSet result;
+        for (uint i=0; i<NR; ++i) result.vectors_[i] = row_down(vectors_[i]);
+        return result;
+    }
+    inline PosSet up2() const {
+        PosSet result;
+        for (uint i=0; i<NR; ++i) result.vectors_[i] = row_up(vectors_[i]);
+        return result;
+    }
+    // Drop the positions that right2() or left2() can only reach by coming back on
+    // the other side
+    inline PosSet no_wrap_right() const {
+        PosSet result;
+        for (uint i=0; i<NR; ++i) result.vectors_[i] = vectors_[i] & NOT_LEFT;
+        return result;
+    }
+    inline PosSet no_wrap_left() const {
+        PosSet result;
+        for (uint i=0; i<NR; ++i) result.vectors_[i] = vectors_[i] & NOT_RIGHT;
+        return result;
     }
   private:
-    using Parts = uint64_t __attribute__((__vector_size__(32)));
-
     // All positions of a part except x/2 = 0 or x/2 = 7
-    static uint64_t const NOT_LEFT  = UINT64_C(0xfefefefefefefefe);
-    static uint64_t const NOT_RIGHT = UINT64_C(0x7f7f7f7f7f7f7f7f);
+    static uint64_t const NOT_LEFT_PART  = UINT64_C(0xfefefefefefefefe);
+    static uint64_t const NOT_RIGHT_PART = UINT64_C(0x7f7f7f7f7f7f7f7f);
+    static uint64_t const ALL_PART       = ~UINT64_C(0);
 
-    explicit inline PosSet(Parts const& parts): parts_{parts} {}
+#ifdef __AVX2__
+    static uint const NR = 1;
+    using Vector = uint64_t __attribute__((__vector_size__(32)));
+    using Bytes  = uint8_t  __attribute__((__vector_size__(32)));
+
+    static constexpr Vector PART[NR] = {{0, 1, 2, 3}};
+    static constexpr Vector X_EVEN = {ALL_PART, 0, ALL_PART, 0};
+    static constexpr Vector NOT_LEFT  = {NOT_LEFT_PART,  NOT_LEFT_PART,  NOT_LEFT_PART,  NOT_LEFT_PART};
+    static constexpr Vector NOT_RIGHT = {NOT_RIGHT_PART, NOT_RIGHT_PART, NOT_RIGHT_PART, NOT_RIGHT_PART};
+    static inline Vector other_x(Vector const& v) {
+        return __builtin_shuffle(v, Vector{1, 0, 3, 2});
+    }
+#else
+    static uint const NR = 2;
+    using Vector = uint64_t __attribute__((__vector_size__(16)));
+    using Bytes  = uint8_t  __attribute__((__vector_size__(16)));
+
+    static constexpr Vector PART[NR] = {{0, 1}, {2, 3}};
+    static constexpr Vector X_EVEN = {ALL_PART, 0};
+    static constexpr Vector NOT_LEFT  = {NOT_LEFT_PART,  NOT_LEFT_PART};
+    static constexpr Vector NOT_RIGHT = {NOT_RIGHT_PART, NOT_RIGHT_PART};
+    static inline Vector other_x(Vector const& v) {
+        return __builtin_shuffle(v, Vector{1, 0});
+    }
+#endif
+    static inline bool empty(Vector const& v) {
+        uint64_t any = 0;
+        for (uint i=0; i<4/NR; ++i) any |= v[i];
+        return !any;
+    }
+    // Change y/2 by 1
+    static inline Vector row_down(Vector const& v) { return v << 8; }
+    static inline Vector row_up  (Vector const& v) { return v >> 8; }
+
+    inline uint64_t parts(uint i) const { return vectors_[i / (4/NR)][i % (4/NR)]; }
     static inline uint64_t part(Coord const pos) { return pos.y() % 2 * 2 + pos.x() % 2; }
     static inline uint64_t bit (Coord const pos) {
         return UINT64_C(1) << (pos.y() / 2 * 8 + pos.x() / 2);
@@ -2806,18 +2950,18 @@ class PosSet {
         return  (lines | lines << 1) & 0x5555;
     }
 
-    Parts parts_;
+    Vector vectors_[NR];
 };
 
 Lines PosSet::lines() const {
     Lines lines =
-        spread(columns(parts_[0] | parts_[2])) |
-        spread(columns(parts_[1] | parts_[3])) << 1 |
-        spread(rows(parts_[0] | parts_[1])) << LINES_ROW |
-        spread(rows(parts_[2] | parts_[3])) << (LINES_ROW+1);
+        spread(columns(parts(0) | parts(2))) |
+        spread(columns(parts(1) | parts(3))) << 1 |
+        spread(rows(parts(0) | parts(1))) << LINES_ROW |
+        spread(rows(parts(2) | parts(3))) << (LINES_ROW+1);
     if (RULES != 8) {
         // x+y = 2 * (x/2+y/2) + x%2+y%2
-        uint64_t const even = parts_[0], middle = parts_[1] | parts_[2], odd = parts_[3];
+        uint64_t const even = parts(0), middle = parts(1) | parts(2), odd = parts(3);
         for (uint y=0; y<8; ++y) {
             lines |= spread(even   >> 8*y & 0xff) << (LINES_DIAGONAL + 2*y);
             lines |= spread(middle >> 8*y & 0xff) << (LINES_DIAGONAL + 2*y + 1);
@@ -2826,6 +2970,24 @@ Lines PosSet::lines() const {
     }
     return lines;
 }
+
+// The jumpees on the board, prepared for looking up jumps
+class Jumpees {
+  public:
+    explicit inline Jumpees(PosSet const& occupied);
+    // All positions one jump away from a position in the set. The result can
+    // contain positions outside the board
+    inline PosSet jumps(PosSet const& set) const;
+    // Extend a set with everything that can be reached by jumps that land on
+    // positions in land
+    inline PosSet reachable(PosSet set, PosSet const& land) const;
+  private:
+    // Jumps for one of the vectors of a set
+    inline PosSet::Vector jumps(PosSet::Vector const& set, uint i) const;
+
+    // The positions next to a jumpee in each direction
+    PosSet right_, left_, down_, up_, up_right_, down_left_, down_right_, up_left_;
+};
 
 // Looks a few moves ahead when every remaining blue move must take a blue
 // soldier from outside the red base onto it. In that case a red move is only of
@@ -2847,7 +3009,12 @@ class NextEntry {
         Source(Army const& blue, Army const& red) HOT;
 
         PosSet blue, red;
-        uint64_t hash_blue;
+        // The blue army or its mirror image
+        PosSet unique_blue;
+        // A number for unique_blue. Only valid in the thread that made it
+        uint64_t blue_id;
+        // Whether unique_blue is the mirror image
+        bool mirrored;
     };
     // Red is to move. The game can only be won in time if red moves to one of
     // the returned positions (or passes if the result contains a red position)
@@ -2858,7 +3025,8 @@ class NextEntry {
     // Number of moves to look ahead after the next one
     static int const DEPTH_RED  = 3;
     static int const DEPTH_BLUE = 4;
-    static uint const CACHE_BITS = 15;
+    // Each thread remembers 2^CACHE_BITS results, 40 bytes each
+    static uint const CACHE_BITS = 18;
 
     // What the next red move must achieve
     struct Goal {
@@ -2869,27 +3037,13 @@ class NextEntry {
         bool urgent;
     };
 
-    // The jumpees on the board, prepared for looking up jumps
-    class Jumpees {
-      public:
-        inline explicit Jumpees(PosSet const& occupied);
-        // Do the jumps in both directions of an axis
-        inline PosSet jumps_x  (PosSet const& set) const;
-        inline PosSet jumps_y  (PosSet const& set) const;
-        inline PosSet jumps_xy (PosSet const& set) const;
-        inline PosSet jumps_xy_(PosSet const& set) const;
-      private:
-        // The positions next to a jumpee in each direction
-        PosSet right_, left_, down_, up_, up_right_, down_left_, down_right_, up_left_;
-    };
-
     // All positions one jump away from a position in the set
     inline PosSet jumps(PosSet const& set, Jumpees const& jumpees) const;
     // All positions one slide away from a position in the set
     inline PosSet slides(PosSet const& set) const;
     // Extend a set with everything that can be reached by jumps that land on
     // positions in land
-    inline PosSet reachable(PosSet set, Jumpees const& jumpees, PosSet const& land) const;
+    inline PosSet reachable(PosSet const& set, Jumpees const& jumpees, PosSet const& land) const;
     // All positions where a jumpee allows a jump from one set to the other
     inline PosSet connections(PosSet const& from, PosSet const& to) const;
 
@@ -2912,6 +3066,10 @@ class NextEntry {
     array<PosSet, MAX_X>         column_;
     array<PosSet, MAX_Y>         row_;
     array<PosSet, MAX_X+MAX_Y-1> diagonal_;
+    // All lines that some soldier must cross, and for each line the positions of
+    // the soldiers that must cross it
+    Lines needed_;
+    array<PosSet, LINES_DIAGONAL+MAX_X+MAX_Y-1> needed_by_;
 };
 
 extern NextEntry next_entry;
