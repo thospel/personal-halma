@@ -3239,6 +3239,109 @@ class NextEntry {
 
 extern NextEntry next_entry;
 
+// Lets a standard container use memory that is counted in the memory statistics
+template<class T>
+struct CountedAllocator {
+    using value_type = T;
+
+    CountedAllocator() = default;
+    template<class U>
+    CountedAllocator(CountedAllocator<U> const&) {}
+    T* allocate(size_t n) { return mallocate<T>(n); }
+    void deallocate(T* ptr, size_t n) { demallocate(ptr, n); }
+
+    friend bool operator==(CountedAllocator const&, CountedAllocator const&) { return true;  }
+    friend bool operator!=(CountedAllocator const&, CountedAllocator const&) { return false; }
+};
+template<class T>
+using CountedVector = vector<T, CountedAllocator<T>>;
+
+// Hashes an army as the sum of one number per soldier, so that the hash without
+// one soldier or with one soldier on another position follows by one subtraction
+// or addition
+class SumHash {
+  public:
+    void init();
+    inline uint64_t operator()(Coord const pos) const { return numbers_[pos]; }
+    inline uint64_t operator()(Coord const* army) const {
+        uint64_t hash = 0;
+        for (uint i=0; i<ARMY; ++i) hash += numbers_[army[i]];
+        return hash;
+    }
+  private:
+    BoardTable<uint64_t> numbers_;
+};
+
+// A set of armies. An army that was not added is sometimes found too, because the
+// set only stores a part of the hash
+class ArmyFilter {
+  public:
+    // Adds the armies and their mirror images
+    void init(SumHash const& sum_hash, Coord const* armies, size_t nr_armies);
+    // An empty filter accepts all armies
+    inline bool find(uint64_t hash) const {
+        if (table_.empty()) return true;
+        size_t const mask = table_.size()-1;
+        for (size_t i = hash & mask;; i = (i+1) & mask) {
+            if (table_[i] == key(hash)) return true;
+            if (table_[i] == 0) return false;
+        }
+    }
+    void clear() { table_ = Table{}; }
+  private:
+    using Table = CountedVector<uint32_t>;
+
+    // Never 0, since that marks a free place
+    static inline uint32_t key(uint64_t hash) { return hash >> 32 | 1; }
+
+    // The size is a power of 2
+    Table table_;
+};
+
+// Tells the backtrack which armies can still become the final army.
+//
+// The search saves which armies occur in each set. When the final position is
+// known, clean() walks through the sets from the last to the first. It only keeps
+// an army if a single move could turn it into one of the armies it kept in the next
+// set of the same color. Whether there are soldiers to jump over is ignored, because
+// that depends on the other color.
+//
+// All armies of a game that reaches the final position are kept: each of them was
+// saved, and a single move turns it into the next army of the same color in that
+// game.
+class UsefulArmies {
+  public:
+    // Set nr_moves consists of the boards with nr_moves moves left
+    void save(uint nr_moves, ArmySet const& armies);
+    // The game ends with final_red and a filled red base in set last_set
+    void clean(Army const& final_red, uint last_set);
+    void clear();
+    bool empty() const PURE { return armies_.empty(); }
+    inline SumHash const& sum_hash() const { return sum_hash_; }
+    // Accepts all armies if no armies were saved
+    inline ArmyFilter const& filter(uint nr_moves) const {
+        return nr_moves < filters_.size() ? filters_[nr_moves] : no_filter_;
+    }
+  private:
+    // The positions of all soldiers of all armies, ARMY positions per army
+    using Armies = CountedVector<Coord>;
+    // Tells for each start and end position if a soldier can possibly make that move
+    using Moves = BoardTable<BoardTable<uint8_t>>;
+    class Remainders;
+
+    static void init_moves(Moves& moves, bool blue);
+    // Only keeps the armies that a single move can turn into one of targets
+    void keep_sources(Armies& armies, Armies const& targets, Moves const& moves) const;
+
+    SumHash sum_hash_;
+    // Index is the number of moves left
+    vector<Armies> armies_;
+    vector<ArmyFilter> filters_;
+    ArmyFilter no_filter_;
+};
+
+extern UsefulArmies useful_armies;
+
 bool Tables::red_base_blocked(uint32_t filled) const {
     // Shallow positions can be entered directly. Deep positions can only be
     // entered by a jump from another position on the red base that is not filled

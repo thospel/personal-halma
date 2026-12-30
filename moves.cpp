@@ -73,6 +73,11 @@ Statistics NAME(uint thid,
     ParityCount balance_count_from, balance_count;
 #endif
 
+#if BACKTRACK
+    SumHash    const& sum_hash = useful_armies.sum_hash();
+    ArmyFilter const& filter   = useful_armies.filter(available_moves-1);
+#endif // BACKTRACK
+
     Statistics stats;
     Image image_normal, image_symmetric;
 #if !BLUE_TO_MOVE
@@ -369,6 +374,9 @@ Statistics NAME(uint thid,
 #endif // !BLUE_TO_MOVE
 
             // Finally, finally we are going to do the actual moves
+#if BACKTRACK
+            uint64_t const hash_army = sum_hash(army.begin());
+#endif // BACKTRACK
             ArmyPos armyE, armyESymmetric;
             for (uint a=0; a<ARMY; ++a) {
                 armyE.copy(army, a);
@@ -402,6 +410,10 @@ Statistics NAME(uint thid,
                     --balance_count[soldier.parity()];
                 }
 #endif // BLUE_TO_MOVE
+
+#if BACKTRACK
+                uint64_t const hash_rest = hash_army - sum_hash(soldier);
+#endif // BACKTRACK
 
                 // Lines with a jumpee, not counting the soldier that moves
                 Lines lines_rest = 0;
@@ -631,6 +643,16 @@ Statistics NAME(uint thid,
                             }
                             continue;
                         }
+#if BACKTRACK
+                        if (!filter.find(hash_rest + sum_hash(val))) {
+                            if (VERBOSE) {
+                                logger << "   Move " << soldier << " to " << val << "\n";
+                                logger << "   Prune army cannot become the final army\n";
+                                logger.flush();
+                            }
+                            continue;
+                        }
+#endif // BACKTRACK
 #if BLUE_TO_MOVE
                         if (available_moves <= off*2+1) {
                             // From here on every blue move must enter the red base
