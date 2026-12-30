@@ -724,7 +724,7 @@ void Read(Fd fd, void* buffer, size_t offset, size_t size, std::string const& fi
             if (size == 0) return;
             logger << "Partial read " << rc << " bytes" << std::endl;
             buffer = static_cast<char*>(buffer) + rc;
-            offset -= rc;
+            offset += rc;
         } else if (rc == 0)
             throw_logic("Unexpected EOF while reading from '" + filename + "'");
         else if (errno != EINTR && errno != EWOULDBLOCK && errno != EAGAIN)
