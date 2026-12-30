@@ -3225,9 +3225,9 @@ class NextEntry {
     // Each thread remembers 2^CACHE_BITS results of blue_to_move(), 40 bytes each
     static uint const CACHE_BITS = 18;
 
-    // Maximum number of moves to look ahead when searching for a reason. More moves
-    // find more reasons, but these reasons are too expensive
-    static int const DEPTH_REASON = 2;
+    // Number of moves to look ahead when searching for a reason. More moves find more
+    // reasons, but these reasons are too expensive
+    static int const DEPTH_REASON = 0;
     // Maximum number of positions to look at for one test during that search
     static uint const REASON_POSITIONS = 200;
 
