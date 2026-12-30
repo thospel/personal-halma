@@ -2880,8 +2880,8 @@ class PosSet {
         for (uint i=0; i<NR; ++i) result.vectors_[i] = row_up(vectors_[i]);
         return result;
     }
-    // Drop the positions where right2() or left2() can only come from the other
-    // side
+    // Drop the positions that right2() or left2() can only reach by coming back on
+    // the other side
     inline PosSet no_wrap_right() const {
         PosSet result;
         for (uint i=0; i<NR; ++i) result.vectors_[i] = vectors_[i] & NOT_LEFT;

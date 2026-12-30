@@ -2899,7 +2899,6 @@ PosSet NextEntry::connections(PosSet const& from, PosSet const& to) const {
 NextEntry::Goal NextEntry::goal(PosSet const& outside, Lines lines, PosSet const& empty) const {
     // missing[n] are the soldiers that need at least n extra jumpees. This is the
     // maximum over the columns, rows and diagonals (see missing_jumpees()).
-    // Count for all soldiers at the same time
     // A soldier must cross at most every second line
     uint const SIZE = (MAX_X+MAX_Y)/2 + 2;
     array<PosSet, SIZE> missing;
