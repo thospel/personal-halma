@@ -2358,25 +2358,28 @@ void Tables::init() {
     base_red_ .zero();
     auto& blue = start_.blue();
     auto& red  = start_.red();
-    int d = 0;
+    int const width  = X;
+    int const height = Y;
     int a = ARMY;
+    if (a > width * height)
+        throw(range_error("Army of " + to_string(a) + " does not fit on the board"));
     int i = 0;
-    while (a) {
-        int n = min(d+1,a);
+    for (int d = 0; a; ++d) {
+        // The part of the diagonal that is on the board
+        int const x_min = max(0, d-(height-1));
+        int const x_max = min(d, width-1);
+        int const n = min(x_max-x_min+1, a);
         a -= n;
-        int x = d - (d+1-n)/2;
+        // As close to the middle of the diagonal as the board allows
+        int x = clamp(d - (d+1-n)/2, x_min+n-1, x_max);
         int y = d-x;
         // cout << "[" << x << ", " << y << "]\n";
-        while (n--) {
+        for (int k=0; k<n; ++k, ++i, --x, ++y) {
             blue[i] = Coord{x, y};
-            red[i]  = Coord{X-1-x, Y-1-y};
+            red[i]  = Coord{width-1-x, height-1-y};
             base_blue_[blue[i]] = 1;
             base_red_ [red [i]] = 1;
-            ++i;
-            --x;
-            ++y;
         }
-        d++;
     }
     lib_sort(blue.begin(), blue.end());
     lib_sort(red .begin(), red .end());
