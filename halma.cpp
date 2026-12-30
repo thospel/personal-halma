@@ -3072,6 +3072,31 @@ ReasonCache& NextEntry::reason_cache() {
     return *cache;
 }
 
+bool NextEntry::jumpees_in_time(PosSet const& blue, PosSet const& red, uint nr, uint red_moves) const {
+    // Blue soldiers on the red base have no time to move again
+    PosSet const inside  = blue & red_base_;
+    PosSet const outside = blue - red_base_;
+    PosSet const land    = board_ - inside;
+    PosSet const holes   = red_base_ - inside;
+    PosSet const near    = slides(holes);
+    Jumpees const jumpees{blue | red | red_base_};
+    Jumpees const everywhere{board_};
+
+    // Add the extra jumpees one by one. sources are the positions from which a
+    // soldier can jump onto the red base with at most extra of them. A soldier can
+    // jump over the same extra jumpee several times, but its position before the
+    // first and after the last of these jumps is the same or one jump apart. So it
+    // is enough to add one jump over any position for each extra jumpee
+    PosSet sources = reachable(holes, jumpees, land);
+    for (uint extra=0;; ++extra) {
+        uint const nr_able = ((sources | near) & outside).count();
+        if (nr_able == nr) return true;
+        // This many soldiers must enter after at most extra red moves
+        if (nr_able < extra + 1 - red_moves) return false;
+        sources = reachable(sources | (jumps(sources, everywhere) & land), jumpees, land);
+    }
+}
+
 bool NextEntry::blue_possible(PosSet const& blue, RedArmies const& red, uint nr, int depth, uint& budget) const {
     if (budget == 0) return true;
     --budget;
@@ -3287,7 +3312,7 @@ bool NextEntry::blue_possible(Work& work, PosSet const& blue, PosSet const& red,
                 (slides(movers) | reachable(movers, jumpees_left, empty_left));
             if (next.targets.empty()) return false;
         }
-        if (depth <= 0) return true;
+        if (depth <= 0) return jumpees_in_time(blue_left, red, nr-1, 1);
 
         // Then try all holes the soldier can reach
         PosSet const to = (reachable(soldier, jumpees, empty) | slides(soldier)) & holes;
@@ -3415,6 +3440,7 @@ bool NextEntry::spare_possible(PosSet const& blue, RedArmies const& red, uint nr
 bool NextEntry::blue_possible(Reasons const& reasons, RedArmies const& red, uint nr, int depth, uint& budget) const {
     return reasons.spare_move() ?
         spare_possible(reasons.blue(), red, nr, depth, budget) :
+        jumpees_in_time(reasons.blue(), red.possible, nr, 0) &&
         blue_possible (reasons.blue(), red, nr, depth, budget);
 }
 
@@ -3480,7 +3506,8 @@ bool NextEntry::blue_to_move(Source const& source, Coord from, Coord to) const {
         uint const red_on_base = (red & red_base_).count();
         possible = source.spare_move ?
             spare_possible(work, blue, red, nr, red_on_base, DEPTH_SPARE) :
-            blue_possible (work, blue, red, nr, red_on_base, DEPTH_BLUE);
+            blue_possible (work, blue, red, nr, red_on_base, DEPTH_BLUE) &&
+            jumpees_in_time(blue, red, nr, 0);
         if (!possible) failed(*reasons, red, nr, work.nr_positions);
     }
     cached_red[index] = red;
