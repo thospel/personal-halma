@@ -1104,7 +1104,7 @@ void Image::check(const char* file, int line) const {
     uint red  = 0;
     for (uint y=0; y<Y; ++y)
         for (uint x=0; x<X; ++x) {
-            Coord const pos{y, x};
+            Coord const pos{x, y};
             switch(get(pos)) {
                 case BLUE:
                   ++blue;
