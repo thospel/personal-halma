@@ -3386,6 +3386,252 @@ PosSet NextEntry::red_targets(Source const& source) const {
 
 NextEntry next_entry;
 
+UsefulArmies useful_armies;
+
+void SumHash::init() {
+    mt19937_64 rnd{SEED};
+    for (auto& number: numbers_) number = rnd();
+}
+
+static void mirror(Coord const* RESTRICT from, Coord* RESTRICT to) {
+    for (uint i=0; i<ARMY; ++i) to[i] = from[i].symmetric();
+}
+
+void ArmyFilter::init(SumHash const& sum_hash, Coord const* armies, size_t nr_armies) {
+    size_t size = 64;
+    // At most half of the places will be used
+    while (size < 4*nr_armies) size *= 2;
+    table_.assign(size, 0);
+    size_t const mask = size-1;
+
+    auto const add = [&](Coord const* army) {
+        uint64_t const hash = sum_hash(army);
+        size_t i = hash & mask;
+        while (table_[i] && table_[i] != key(hash)) i = (i+1) & mask;
+        table_[i] = key(hash);
+    };
+    array<Coord, MAX_ARMY> mirrored;
+    for (size_t i=0; i<nr_armies; ++i) {
+        Coord const* army = &armies[i * ARMY];
+        add(army);
+        mirror(army, mirrored.data());
+        add(mirrored.data());
+    }
+}
+
+// All ways to take one soldier from a list of armies. What is left of the army
+// is stored as a hash, together with the position of the soldier.
+//
+// The hashes are split in parts, and an object only contains one part at a time.
+// So each thread can have its own table without using much memory.
+class UsefulArmies::Remainders {
+  public:
+    Remainders(SumHash const& sum_hash, Armies const& armies):
+        sum_hash_{sum_hash}, armies_{armies} {
+        size_t size = MIN_SIZE;
+        // The table is about half full
+        while (size < 2 * (armies.size() >> part_bits(armies))) size *= 2;
+        table_.resize(size);
+        mask_ = size-1;
+        part_bits_ = part_bits(armies);
+    }
+    static uint nr_parts(Armies const& armies) { return 1 << part_bits(armies); }
+    void fill(uint part);
+    // Is there an army that a move by one soldier of the given army leads to ?
+    // Only looks at remainders in the current part
+    bool reachable(Coord const* army, Moves const& moves) const;
+  private:
+    static size_t const MIN_SIZE = 1024;
+    static size_t const PART_SIZE = 1 << 20;
+    static uint const POS_BITS = 8;
+
+    static uint part_bits(Armies const& armies) {
+        uint bits = 0;
+        while (armies.size() >> bits > PART_SIZE) ++bits;
+        return bits;
+    }
+    // The parts use the highest bits, the place in the table the bits above
+    // the ones that are lost when the position is added
+    bool in_part(uint64_t hash) const {
+        return part_bits_ == 0 || hash >> (64 - part_bits_) == part_;
+    }
+    size_t place(uint64_t hash) const { return hash >> POS_BITS & mask_; }
+
+    SumHash const& sum_hash_;
+    Armies const& armies_;
+    uint part_bits_;
+    uint part_;
+    size_t mask_;
+    // The hash with the lowest POS_BITS bits replaced by the position.
+    // 0 is a free place
+    CountedVector<uint64_t> table_;
+};
+
+void UsefulArmies::Remainders::fill(uint part) {
+    static_assert(sizeof(Coord) * 8 == POS_BITS, "A position must fit in POS_BITS");
+    part_ = part;
+    std::fill(table_.begin(), table_.end(), 0);
+    size_t room = table_.size() / 8 * 7;
+    for (size_t i=0; i<armies_.size(); i += ARMY) {
+        Coord const* army = &armies_[i];
+        uint64_t const hash_army = sum_hash_(army);
+        for (uint a=0; a<ARMY; ++a) {
+            uint64_t const hash = hash_army - sum_hash_(army[a]);
+            if (!in_part(hash)) continue;
+            if (room-- == 0) throw_logic("Too many remainders in one part");
+            size_t p = place(hash);
+            while (table_[p]) p = (p+1) & mask_;
+            table_[p] = hash >> POS_BITS << POS_BITS | army[a]._pos();
+        }
+    }
+}
+
+bool UsefulArmies::Remainders::reachable(Coord const* army, Moves const& moves) const {
+    uint64_t const hash_army = sum_hash_(army);
+    for (uint a=0; a<ARMY; ++a) {
+        uint64_t const hash = hash_army - sum_hash_(army[a]);
+        if (!in_part(hash)) continue;
+        auto const& targets = moves[army[a]];
+        for (size_t p = place(hash); table_[p]; p = (p+1) & mask_) {
+            if ((table_[p] ^ hash) >> POS_BITS) continue;
+            uint const pos = table_[p] & ((1 << POS_BITS) - 1);
+            if (targets[Coord{pos % MAX_X, pos / MAX_X}]) return true;
+        }
+    }
+    return false;
+}
+
+void UsefulArmies::save(uint nr_moves, ArmySet const& armies) {
+    if (armies_.size() <= nr_moves) armies_.resize(nr_moves+1);
+    // Army ids start at 1
+    Coord const* from = armies.cat(1).begin();
+    armies_[nr_moves].assign(from, from + armies.size() * static_cast<size_t>(ARMY));
+}
+
+void UsefulArmies::clear() {
+    armies_.clear();
+    filters_.clear();
+}
+
+void UsefulArmies::init_moves(Moves& moves, bool blue) {
+    for (uint y=0; y<Y; ++y)
+        for (uint x=0; x<X; ++x) {
+            Coord const from{x, y};
+            auto& targets = moves[from];
+            targets.zero();
+            // Each jump changes x and y by an even number
+            for (uint to_y = y%2; to_y<Y; to_y += 2)
+                for (uint to_x = x%2; to_x<X; to_x += 2)
+                    targets[Coord{to_x, to_y}] = true;
+            auto slide_targets = from.slide_targets();
+            for (uint r = 0; r < RULES; ++r, slide_targets.next())
+                targets[slide_targets.current()] = true;
+
+            // The options that forbid moves
+            for (uint to_y=0; to_y<Y; ++to_y)
+                for (uint to_x=0; to_x<X; ++to_x) {
+                    Coord const to{to_x, to_y};
+                    if (blue ?
+                        california_blue && from.base_red() && !to.base_red() :
+                        (california_red && from.base_blue() && !to.base_blue()) ||
+                        (unidirectional_red && to.progress() >= from.progress() && to.progress() != 0))
+                        targets[to] = false;
+                }
+            // A pass, or jumps that end where they started
+            targets[from] = pass || closed_loop;
+        }
+}
+
+void UsefulArmies::keep_sources(Armies& armies, Armies const& targets, Moves const& moves) const {
+    // A few targets fit in one part. In that case the threads divide the armies
+    uint   const nr_parts  = Remainders::nr_parts(targets);
+    size_t const nr_armies = armies.size() / ARMY;
+    size_t const chunk     = nr_parts > 1 ? nr_armies : 1 << 14;
+    if (nr_armies == 0) return;
+    uint   const nr_chunks = (nr_armies + chunk - 1) / chunk;
+    uint   const nr_work   = nr_parts * nr_chunks;
+
+    // Threads that work on different parts can write to the same element
+    vector<atomic<uint8_t>> keep(nr_armies);
+    for (auto& k: keep) k.store(false, memory_order_relaxed);
+
+    atomic<uint> next{0};
+    auto const work = [&](uint thid) {
+        tid = thid;
+        {
+            Remainders remainders{sum_hash_, targets};
+            array<Coord, MAX_ARMY> mirrored;
+            // Only one of nr_parts and nr_chunks can be more than 1
+            uint filled = nr_parts;
+            while (true) {
+                uint const w = next++;
+                if (w >= nr_work) break;
+                uint const part = w / nr_chunks;
+                if (part != filled) remainders.fill(part);
+                filled = part;
+                size_t const begin = w % nr_chunks * chunk;
+                size_t const end   = min(begin + chunk, nr_armies);
+                for (size_t i=begin; i<end; ++i) {
+                    if (keep[i].load(memory_order_relaxed)) continue;
+                    Coord const* army = &armies[i * ARMY];
+                    // Of an army and its mirror image only one is saved, so also
+                    // try if the mirror image leads to one of the targets
+                    bool found = remainders.reachable(army, moves);
+                    if (!found) {
+                        mirror(army, mirrored.data());
+                        found = remainders.reachable(mirrored.data(), moves);
+                    }
+                    if (found) keep[i].store(true, memory_order_relaxed);
+                }
+            }
+        }
+        update_allocated();
+    };
+    vector<future<void>> results;
+    for (uint t=1; t < min(nr_threads, nr_work); ++t)
+        results.emplace_back(async(launch::async, work, t));
+    work(0);
+    for (auto& result: results) result.get();
+
+    Coord* to = armies.data();
+    for (size_t i=0; i<nr_armies; ++i)
+        if (keep[i].load(memory_order_relaxed))
+            to = std::copy_n(&armies[i * ARMY], ARMY, to);
+    armies.resize(to - armies.data());
+    armies.shrink_to_fit();
+}
+
+void UsefulArmies::clean(Army const& final_red, uint last_set) {
+    sum_hash_.init();
+    auto const moves_blue = make_unique<Moves>();
+    auto const moves_red  = make_unique<Moves>();
+    init_moves(*moves_blue, true);
+    init_moves(*moves_red,  false);
+
+    size_t nr_saved = 0, nr_useful = 0;
+    for (auto const& armies: armies_) nr_saved += armies.size() / ARMY;
+
+    filters_.resize(armies_.size());
+    for (uint set = last_set; set < armies_.size(); ++set) {
+        // The last move is by blue
+        bool const blue = (set - last_set) % 2 == 0;
+        auto& armies = armies_[set];
+        if (set < last_set+2) {
+            Board const start = tables.start();
+            Army const& last = blue ? start.red() : final_red;
+            armies.assign(last.begin(), last.end());
+        } else {
+            keep_sources(armies, armies_[set-2], blue ? *moves_blue : *moves_red);
+            armies_[set-2] = Armies{};
+        }
+        filters_[set].init(sum_hash_, armies.data(), armies.size() / ARMY);
+        nr_useful += armies.size() / ARMY;
+    }
+    armies_.clear();
+    update_allocated();
+    cout << nr_useful << " of " << nr_saved << " armies can lead to the final position\n";
+}
+
 size_t BoardSubsetBlue::memory_report() const {
     if (armies_) return allocated();
     return 0;
@@ -4584,6 +4830,7 @@ int solve(Board const& board, int nr_moves, Army& red_army,
 
         moving_armies.clear();
         moved_armies.drop_hash();
+        useful_armies.save(nr_moves-1, moved_armies);
 
         if (sample_subset_red && !blue_to_move) {
             auto const& boards = boards_red;
@@ -4675,6 +4922,14 @@ void backtrack(Board const& board, uint nr_moves, uint solution_moves,
     red_file = nullptr;
 
     auto start_backtrack = chrono::steady_clock::now();
+
+    // No armies were saved if the final board was given by the user
+    if (!useful_armies.empty()) {
+        useful_armies.clean(last_red_army, nr_moves - solution_moves);
+        auto stop_clean = chrono::steady_clock::now();
+        auto duration_clean = chrono::duration_cast<Sec>(stop_clean-start_backtrack).count();
+        cout << setw(7) << duration_clean << " s, useful armies selected" << endl;
+    }
 
     vector<unique_ptr<ArmySet>>  army_set;
     army_set.reserve(solution_moves+2);
@@ -5188,6 +5443,7 @@ void my_main(int UNUSED argc, char const* const* argv) {
     if (solution_moves >= 0)
         backtrack(start_board, nr_moves, solution_moves, red_army,
                   stats_list_backtrack, backtrack_duration, boards);
+    useful_armies.clear();
 
     auto stop_time = now();
 
