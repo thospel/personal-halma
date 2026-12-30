@@ -1929,7 +1929,8 @@ class BoardSubsetRedBuilder {
     void flush();
     inline void mmap();
     inline void munmap();
-    inline ArmyId read1(ArmyId pos) const ALWAYS_INLINE;
+    // Read values that were written to the file, starting at index pos
+    void read(size_t pos, ArmyId* values, size_t nr) const COLD;
     inline ArmyId* map() PURE { return army_mmap_; }
     size_t memory_report(ostream& os, string const& prefix="") const COLD;
 
@@ -2124,6 +2125,8 @@ class BoardSetRed: public BoardSetBase {
     }
     NOINLINE Board example(ArmySet const& opponent_armies, ArmySet const& moved_armies, bool blue_moved) const PURE;
     NOINLINE Board random_example(ArmySet const& opponent_armies, ArmySet const& moved_armies, bool blue_moved) const PURE;
+    // The red values of the largest subset
+    vector<ArmyId> largest() const COLD;
     size_t memory_report(ostream& os, string const& prefix="") const COLD;
     void print(ostream& os) const;
 
