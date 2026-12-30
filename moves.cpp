@@ -314,6 +314,12 @@ Statistics NAME(uint thid,
             Army const& army_symmetric = symmetry ? bZ : bZ_symmetric;
 
             array<Coord, MAX_TARGETS> reachable;
+            bool const spare_look_ahead = !BACKTRACK && available_moves <= off_base_from*2+5;
+            PosSet blue_set, red_set;
+            if (spare_look_ahead) {
+                blue_set = PosSet{blue};
+                red_set  = PosSet{red};
+            }
             uint red_empty = 0;
             if (available_moves <= off_base_from*2+3) {
                 for (uint i=tables.nr_deep_red(); i<ARMY; ++i) {
@@ -685,6 +691,17 @@ Statistics NAME(uint thid,
                         }
 #endif // BACKTRACK
 #if BLUE_TO_MOVE
+                        // After this move blue has exactly one move that does not
+                        // have to enter the red base
+                        if (spare_look_ahead && available_moves == off*2+3 &&
+                            !next_entry.red_to_move_spare((blue_set - PosSet{soldier}) | PosSet{val}, red_set)) {
+                            if (VERBOSE) {
+                                logger << "   Move " << soldier << " to " << val << "\n";
+                                logger << "   Prune no blue soldier can enter around the spare move\n";
+                                logger.flush();
+                            }
+                            continue;
+                        }
                         if (available_moves <= off*2+1) {
                             // From here on every blue move must enter the red base
                             Lines const lines = lines_rest | val.lines();

@@ -2893,6 +2893,18 @@ PosSet NextEntry::reachable(PosSet const& set, Jumpees const& jumpees, PosSet co
     return jumpees.reachable(set, land);
 }
 
+PosSet NextEntry::connected(PosSet const& set, PosSet const& extra, Jumpees const& jumpees) const {
+    PosSet result = jumps(set, jumpees);
+    if (RULES == 8) {
+        // Any two corners can be connected (see connections())
+        PosSet const beside = set.left() | set.right();
+        PosSet const passed = (beside.up() | beside.down()) & extra;
+        PosSet const beside_passed = passed.left() | passed.right();
+        result = result | ((beside_passed.up() | beside_passed.down()) & board_);
+    }
+    return result;
+}
+
 PosSet NextEntry::connections(PosSet const& from, PosSet const& to) const {
     PosSet const from_right = from.right(), from_left = from.left();
     PosSet const   to_right =   to.right(),   to_left =   to.left();
@@ -3354,7 +3366,7 @@ NextEntry::SpareMoves& NextEntry::spare_moves() {
     return moves;
 }
 
-void NextEntry::find_spare_moves(PosSet const& blue) const {
+void NextEntry::find_spare_moves(PosSet const& blue, SpareMoves& moves) const {
     ParityCount parity_count = tables.parity_count();
     EdgeSlides edge_slides = 0;
     int edge_count = 0;
@@ -3365,7 +3377,6 @@ void NextEntry::find_spare_moves(PosSet const& blue) const {
         return false;
     });
 
-    SpareMoves& moves = spare_moves();
     moves.nr = 0;
     moves.pass = min_extra_moves(parity_count, edge_slides, edge_count) <= 0;
     blue.any_of([&](Coord from) {
@@ -3471,6 +3482,152 @@ bool NextEntry::blue_possible(Reasons const& reasons, RedArmies const& red, uint
         blue_possible (reasons.blue(), red, nr, depth, budget);
 }
 
+bool NextEntry::enter_after_spare(SpareMoves const& moves, PosSet const& blue, PosSet const& red) const {
+    PosSet const occupied = blue | red;
+    PosSet const outside  = blue - red_base_;
+    PosSet const holes    = red_base_ - blue;
+    // Blue soldiers on the red base only move if they make the spare move
+    PosSet const land     = board_ - (blue & red_base_);
+    Jumpees const jumpees{occupied};
+
+    PosSet const near = slides(holes);
+    if (!((reachable(holes, jumpees, land) | near) & outside).empty()) return true;
+
+    // Where red can go with the first move
+    PosSet const red1 = (slides(red) | reachable(red, jumpees, board_ - blue)) - occupied;
+    Jumpees const jumpees1{red1};
+
+    // Where red can go with the second move, starting from any red soldier or from
+    // where the first move ended. That soldier is also a possible jumpee
+    PosSet const red_starts = red | red1;
+    PosSet const red_slides = slides(red_starts);
+    PosSet const red_jumps0 = reachable(red_starts, jumpees, board_);
+    PosSet const red_jumps  =
+        reachable(red_jumps0 | connected(red_jumps0, red1, jumpees1), jumpees, board_);
+
+    // Everything that can be reached from start by jumps over the soldiers that make
+    // jumpees, at most one in red1 and at most one in red2
+    auto const extend_two = [&](PosSet const& start, Jumpees const& jumpees, PosSet const& land, PosSet const& red2) {
+        Jumpees const jumpees2{red2};
+        PosSet const set0 = reachable(start, jumpees, land);
+        PosSet const set1 = reachable(set0 | (connected(set0, red1, jumpees1) & land), jumpees, land);
+        PosSet const set2 = reachable(set0 | (connected(set0, red2, jumpees2) & land), jumpees, land);
+        return reachable(set2 | ((connected(set1, red2, jumpees2) | connected(set2, red1, jumpees1)) & land), jumpees, land);
+    };
+    PosSet const red2    = red_jumps | red_slides;
+    PosSet const sources = extend_two(holes, jumpees, land, red2);
+    PosSet const entries = sources | near;
+    if (!(entries & outside).empty()) return true;
+
+    // The spare move only helps if it goes to one of these positions: where the
+    // soldier can enter itself, where it is a jumpee for the blue soldier that enters,
+    // or where it is a jumpee that brings red to new positions
+    PosSet spare_to;
+    for (uint i=0; i<moves.nr; ++i)
+        spare_to = spare_to | moves.soldiers[i].slides | moves.soldiers[i].jumps;
+    PosSet const targets    = extend_two(outside | (spare_to - red_base_), jumpees, land, red2);
+    PosSet const red_beyond = jumps(red_jumps, Jumpees{board_}) - red_jumps;
+    PosSet const useful =
+        entries | connections(sources, targets) | connections(red_jumps, red_beyond);
+
+    // Whether a soldier can enter after the spare move from from to to
+    auto const enter = [&](PosSet const& from, PosSet const& to) {
+        PosSet const land  = board_ - ((blue - from) & red_base_);
+        PosSet const holes = (red_base_ & land) - to;
+        PosSet const extra = red1 | to;
+        Jumpees const jumpees_extra{extra};
+        PosSet red_jumps = red_jumps0;
+        for (uint i=0; i<2; ++i)
+            red_jumps = reachable(red_jumps | connected(red_jumps, extra, jumpees_extra), jumpees, board_);
+        PosSet const sources = extend_two(holes, Jumpees{occupied | to}, land, red_jumps | red_slides);
+        return !((sources | slides(holes)) & (((blue - from) | to) - red_base_)).empty();
+    };
+    Jumpees const jumpees_spare{occupied | red1};
+    for (uint i=0; i<moves.nr; ++i) {
+        auto const& soldier = moves.soldiers[i];
+        PosSet const land_spare = board_ - (blue - soldier.from);
+        PosSet to = (soldier.slides | soldier.jumps) & land_spare;
+        // A soldier on the red base can also help by leaving its position
+        if ((soldier.from & red_base_).empty()) to = to & useful;
+        if (!(to & soldier.jumps).empty())
+            to = to & (soldier.slides | reachable(soldier.from, jumpees_spare, land_spare));
+        if (to.any_of([&](Coord pos) { return enter(soldier.from, PosSet{pos}); })) return true;
+    }
+    return false;
+}
+
+NextEntry::SpareAnswers& NextEntry::spare_answers(PosSet const& blue) const {
+    static thread_local vector<SpareAnswers> cache(static_cast<size_t>(1) << ANSWERS_BITS);
+    SpareAnswers& answers = cache[blue.hash() >> (64 - ANSWERS_BITS)];
+    if (!(answers.blue ^ blue).empty()) {
+        answers.blue = blue;
+        answers.nr_lost = answers.nr_open = answers.nr_added = answers.nr_calculated = 0;
+        find_spare_moves(blue, answers.moves);
+    }
+    return answers;
+}
+
+void NextEntry::extend(SpareAnswers const& answers, PosSet& red, Coord const* begin, Coord const* end) const {
+    if (begin == end) return;
+    PosSet larger = red;
+    for (Coord const* pos = begin; pos != end; ++pos) larger.set(*pos);
+    if (!enter_after_spare(answers.moves, answers.blue, larger)) {
+        red = larger;
+        return;
+    }
+    if (end - begin == 1) return;
+    Coord const* const middle = begin + (end - begin) / 2;
+    extend(answers, red, begin, middle);
+    extend(answers, red, middle, end);
+}
+
+void NextEntry::remember(SpareAnswers& answers, PosSet const& red, bool possible) const {
+    PosSet set = red;
+    if (possible) {
+        red.any_of([&](Coord pos) {
+            PosSet const smaller = set - PosSet{pos};
+            if (enter_after_spare(answers.moves, answers.blue, smaller)) set = smaller;
+            return false;
+        });
+    } else {
+        array<Coord, MAX_X*MAX_Y> positions;
+        uint nr = 0;
+        (board_ - answers.blue - red).any_of([&](Coord pos) {
+            positions[nr++] = pos;
+            return false;
+        });
+        uint const STEP = 8;
+        for (uint i=0; i<nr; i += STEP)
+            extend(answers, set, &positions[i], &positions[0] + min(i+STEP, nr));
+    }
+    auto& sets = possible ? answers.open    : answers.lost;
+    uint& size = possible ? answers.nr_open : answers.nr_lost;
+    // Sets that are used move to the front, so the last one is the least useful
+    if (size < SpareAnswers::SIZE) ++size;
+    sets[size-1] = set;
+    ++answers.nr_added;
+    answers.nr_calculated = 0;
+}
+
+bool NextEntry::red_to_move_spare(PosSet const& blue, PosSet const& red) const {
+    SpareAnswers& answers = spare_answers(blue);
+    for (uint i=0; i<answers.nr_lost; ++i)
+        if ((red - answers.lost[i]).empty()) {
+            if (i) swap(answers.lost[i], answers.lost[i-1]);
+            return false;
+        }
+    for (uint i=0; i<answers.nr_open; ++i)
+        if ((answers.open[i] - red).empty()) {
+            if (i) swap(answers.open[i], answers.open[i-1]);
+            return true;
+        }
+
+    bool const possible = enter_after_spare(answers.moves, blue, red);
+    if (++answers.nr_calculated >= SpareAnswers::DELAY + answers.nr_added)
+        remember(answers, red, possible);
+    return possible;
+}
+
 bool NextEntry::red_to_move(Army const& blue, Army const& red, uint moved, Coord pos) const {
     PosSet const blue_set = (PosSet{blue} - PosSet{blue[moved]}) | PosSet{pos};
     PosSet const red_set{red};
@@ -3498,7 +3655,7 @@ NextEntry::Source::Source(Army const& blue_army, Army const& red_army, bool with
         last_blue = unique_blue;
         last_spare_move = spare_move;
         ++last_id;
-        if (spare_move) next_entry.find_spare_moves(unique_blue);
+        if (spare_move) next_entry.find_spare_moves(unique_blue, spare_moves());
     }
     blue_id = last_id;
 }

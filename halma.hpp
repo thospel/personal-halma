@@ -3195,6 +3195,10 @@ class NextEntry {
     void init() COLD;
     // Red is to move after blue soldier nr moved went to pos
     NOINLINE bool red_to_move(Army const& blue, Army const& red, uint moved, Coord pos) const HOT;
+    // Red is to move and blue has one spare move. A blue soldier must enter the red
+    // base with one of the next two blue moves. Returns false if red cannot provide
+    // the jumpees for that in time
+    NOINLINE bool red_to_move_spare(PosSet const& blue, PosSet const& red) const HOT;
 
     // A position from which many red moves are tried
     struct Source {
@@ -3241,6 +3245,28 @@ class NextEntry {
         bool pass;
     };
 
+    // Answers of enter_after_spare() for one blue army. That function never changes
+    // from true to false if red gets more soldiers, so one answer holds for many red
+    // armies
+    struct SpareAnswers {
+        static uint const SIZE = 24;
+        // The number of times an answer must be calculated before the first set is
+        // added. After each addition it takes one more
+        static uint const DELAY = 40;
+
+        PosSet blue;
+        SpareMoves moves;
+        // The answer is false for every red army that is a subset of one of these
+        array<PosSet, SIZE> lost;
+        // The answer is true for every red army that contains one of these
+        array<PosSet, SIZE> open;
+        uint nr_lost, nr_open;
+        // Number of sets added, and of answers calculated since the last addition
+        uint nr_added, nr_calculated;
+    };
+    // Each thread remembers the answers for 2^ANSWERS_BITS blue armies
+    static uint const ANSWERS_BITS = 13;
+
     // What the next red move must achieve
     struct Goal {
         // The move must go to one of these positions
@@ -3257,6 +3283,12 @@ class NextEntry {
     // Extend a set with everything that can be reached by jumps that land on
     // positions in land
     inline PosSet reachable(PosSet const& set, Jumpees const& jumpees, PosSet const& land) const;
+    // All positions that are connected to a position in the set by a soldier on one
+    // of the positions in extra. For a set that is closed under jumps over the other
+    // soldiers this covers any number of jumps over the soldier on that extra
+    // position, with other jumps in between
+    //   jumpees: the jumpees for extra
+    inline PosSet connected(PosSet const& set, PosSet const& extra, Jumpees const& jumpees) const;
     // All positions where a jumpee allows a jump from one set to the other
     inline PosSet connections(PosSet const& from, PosSet const& to) const;
 
@@ -3308,11 +3340,23 @@ class NextEntry {
     bool can_enter(PosSet const& outside, PosSet const& holes, PosSet const& empty, Jumpees const& jumpees) const;
     // The spare moves of the blue army the current thread is working on
     static SpareMoves& spare_moves();
-    void find_spare_moves(PosSet const& blue) const;
+    void find_spare_moves(PosSet const& blue, SpareMoves& moves) const;
     // Call test(blue army after the move) for each spare move until one returns
     // true. Returns whether that happened
     template<class Test>
     bool any_spare_move(PosSet const& blue, PosSet const& empty, Jumpees const& jumpees, Test test) const;
+
+    // Whether a blue soldier can enter after one red move, or after a red move, one
+    // of the spare moves and another red move. Can also return true if that is not
+    // the case. Red soldiers never block anything here, so a red army with more
+    // soldiers is at least as good for blue
+    bool enter_after_spare(SpareMoves const& moves, PosSet const& blue, PosSet const& red) const HOT;
+    SpareAnswers& spare_answers(PosSet const& blue) const;
+    // Add a set to answers that covers red and as many other red armies as possible
+    void remember(SpareAnswers& answers, PosSet const& red, bool possible) const COLD;
+    // Add as many of the positions from begin to end to red as possible while
+    // enter_after_spare() stays false. Tries them together, and if that fails each half
+    void extend(SpareAnswers const& answers, PosSet& red, Coord const* begin, Coord const* end) const COLD;
 
     // Blue is to move and cannot win against red. Remember that, and look for the
     // reason if that is worth it.
