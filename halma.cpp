@@ -3624,6 +3624,9 @@ bool UsefulArmies::Remainders::reachable(Coord const* army, Moves const& moves) 
 }
 
 void UsefulArmies::save(uint nr_moves, ArmySet const& armies) {
+    // The hash without the only soldier is always 0. Remainders would then store
+    // position 0 as a free place
+    if (ARMY == 1) return;
     if (armies_.size() <= nr_moves) armies_.resize(nr_moves+1);
     // Army ids start at 1
     Coord const* from = armies.cat(1).begin();
