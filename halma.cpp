@@ -3973,6 +3973,7 @@ void Svg::parameters(time_t start_time, time_t stop_time) {
         "      <tr class='stop_time'><th>Stop</th><td>"  << time_string(stop_time) << "</td></tr>\n"
         "      <tr class='commit_id'><th>Commit id</th><td>" << VCS_COMMIT << "</td></tr>\n"
         "      <tr class='commit_time'><th>Commit time</th><td>" << VCS_COMMIT_TIME << "</td></tr>\n"
+        "      <tr class='compiler'><th>Compiler</th><td>" << COMPILER << "</td></tr>\n"
         "    </table>\n";
     md_ << md_table(html_since(table_start)) << "\n";
 }

@@ -124,6 +124,7 @@ extern std::string HOSTNAME;
 extern std::string CPUS;
 extern std::string const VCS_COMMIT;
 extern std::string const VCS_COMMIT_TIME;
+extern std::string const COMPILER;
 
 [[noreturn]] void throw_errno(std::string const& text);
 [[noreturn]] void throw_errno(int err, std::string const& text);
