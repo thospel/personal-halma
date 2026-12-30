@@ -4479,6 +4479,9 @@ int solve(Board const& board, int nr_moves, Army& red_army,
 int solve(Board const& board, int nr_moves, Army& red_army,
           StatisticsList& stats_list, Sec::rep& duration) {
     auto start_solve = chrono::steady_clock::now();
+    auto const set_duration = [&duration, start_solve]() {
+        duration = chrono::duration_cast<Sec>(chrono::steady_clock::now()-start_solve).count();
+    };
     cout << setw(15) << "set " << setw(2) << nr_moves << " (" << HOSTNAME;
     bool heuristics = false;
     if (balance >= 0) {
@@ -4543,6 +4546,7 @@ int solve(Board const& board, int nr_moves, Army& red_army,
     for (i=0; nr_moves>0; --nr_moves, ++i) {
         if (nr_moves == testQ) {
             cout << "User abort\n";
+            set_duration();
             return -1;
         }
         if (nr_moves == verbose_move) verbose = !verbose;
@@ -4577,8 +4581,7 @@ int solve(Board const& board, int nr_moves, Army& red_army,
         }
         // if (testQ) cout << moved_armies;
         if (is_terminated()) {
-            auto stop_solve = chrono::steady_clock::now();
-            duration = chrono::duration_cast<Sec>(stop_solve-start_solve).count();
+            set_duration();
             return -1;
         }
 
@@ -4599,8 +4602,7 @@ int solve(Board const& board, int nr_moves, Army& red_army,
             static_cast<BoardSetBase const&>(boards_red);
         auto& stats = stats_list.back();
         if (boards_to.size() == 0) {
-            auto stop_solve = chrono::steady_clock::now();
-            duration = chrono::duration_cast<Sec>(stop_solve-start_solve).count();
+            set_duration();
             cout << stats << setw(7) << duration << " s, no solution" << endl;
             if (largest_red.size()) save_largest_red(largest_red);
             return -1;
@@ -4637,8 +4639,7 @@ int solve(Board const& board, int nr_moves, Army& red_army,
             break;
         }
     }
-    auto stop_solve = chrono::steady_clock::now();
-    duration = chrono::duration_cast<Sec>(stop_solve-start_solve).count();
+    set_duration();
     cout << setw(7) << duration << " s, solved" << endl;
 
     if (largest_red.size()) save_largest_red(largest_red);
