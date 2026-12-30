@@ -3341,10 +3341,21 @@ class NextEntry {
     // The spare moves of the blue army the current thread is working on
     static SpareMoves& spare_moves();
     void find_spare_moves(PosSet const& blue, SpareMoves& moves) const;
-    // Call test(blue army after the move) for each spare move until one returns
-    // true. Returns whether that happened
+    // Which spare moves are worth trying
+    struct UsefulSpare {
+        // The end positions for soldiers that start outside the red base. Moves by
+        // soldiers on the red base are always worth trying
+        PosSet to;
+        bool pass;
+    };
+    // Blue is to move and no blue soldier can enter the red base yet. After a spare
+    // move that is not useful no blue soldier can enter with the next blue move
+    // either, whatever red does in between
+    UsefulSpare useful_spare(PosSet const& blue, PosSet const& red, Jumpees const& jumpees) const HOT;
+    // Call test(blue army after the move) for each useful spare move until one
+    // returns true. Returns whether that happened
     template<class Test>
-    bool any_spare_move(PosSet const& blue, PosSet const& empty, Jumpees const& jumpees, Test test) const;
+    bool any_spare_move(PosSet const& blue, PosSet const& empty, Jumpees const& jumpees, UsefulSpare const& useful, Test test) const;
 
     // Whether a blue soldier can enter after one red move, or after a red move, one
     // of the spare moves and another red move. Can also return true if that is not
