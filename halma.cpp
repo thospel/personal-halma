@@ -3656,7 +3656,7 @@ void UsefulArmies::init_moves(Moves& moves, bool blue) {
                     if (blue ?
                         california_blue && from.base_red() && !to.base_red() :
                         (california_red && from.base_blue() && !to.base_blue()) ||
-                        (unidirectional_red && to.progress() >= from.progress() && to.progress() != 0))
+                        (unidirectional_red && to.progress() >= from.progress() && to.progress0() != 0))
                         targets[to] = false;
                 }
             // A pass, or jumps that end where they started
