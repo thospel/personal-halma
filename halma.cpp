@@ -4220,7 +4220,8 @@ void Svg::write(time_t start_time, time_t stop_time,
     directory_ = solved ? "solutions" : failed ? "failures" : "attempts";
     name_ = "halma-X" + to_string(X) + "Y" + to_string(Y) + "Army" + to_string(ARMY) + "Rule" + to_string(RULES) + "_" + to_string(solved ? nr_moves : target_moves);
 
-    // The last move is only complete if the search was not interrupted during it
+    // The last move in the statistics does not count if it was interrupted or left
+    // no boards. If option -Q stopped the search that move is complete
     html_header(nr_moves + stopped, target_moves, terminated, solution_moves >= 0);
     parameters(start_time, stop_time);
     // There are no boards if the backtrack was interrupted
