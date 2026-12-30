@@ -2426,8 +2426,8 @@ class Svg {
         string text;        // rest of the text, in the given color
         string color;
 
-        // Out of line since this is not performance critical
         PictureBoard(PictureBoard&&) = default;
+        // Not inline since the speed of the destructor does not matter
         ~PictureBoard();
     };
 
