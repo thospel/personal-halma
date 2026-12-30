@@ -115,6 +115,11 @@ uint const MAX_X     = 16;
 uint const MAX_Y     = 16;
 uint const MAX_RULES = 8;
 uint const MIN_MAX_ARMY = 21;
+uint const MAX_POSITIONS = MAX_X*MAX_Y;
+// Room for a soldier and everything it can move to: jumps never change the parity
+// of x and y, so they reach at most a quarter of the board (including the start).
+// After that come a pass and the slides
+uint const MAX_TARGETS   = MAX_POSITIONS/4 + 1 + MAX_RULES;
 
 uint const MAX_ARMY_SUBSET_BITS  = 4;
 

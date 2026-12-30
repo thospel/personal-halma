@@ -297,7 +297,7 @@ Statistics NAME(uint thid,
             Army const& army           = blue;
             Army const& army_symmetric = symmetry ? bZ : bZ_symmetric;
 
-            array<Coord, MAX_X*MAX_Y/4+1> reachable;
+            array<Coord, MAX_TARGETS> reachable;
             uint red_empty = 0;
             if (available_moves <= off_base_from*2+3) {
                 for (uint i=tables.nr_deep_red(); i<ARMY; ++i) {
@@ -326,7 +326,10 @@ Statistics NAME(uint thid,
                     ++balance_count_from[pos.parity()];
             }
 
-            array<Coord, MAX_X*MAX_Y/4+1+MAX_ARMY+1> reachable;
+            // The targets of a red soldier are stored from the start of the array.
+            // The positions from which blue can jump to the shallow red base are
+            // stored from the end. These can be anywhere on the board
+            array<Coord, MAX_TARGETS+MAX_POSITIONS> reachable;
             uint red_top_from = 0;
             uint deep_red_empty = 2;
             if (blue_base_only) {
@@ -659,7 +662,8 @@ Statistics NAME(uint thid,
                                 // soldier leave in such a way that blue is able
                                 // to fill the hole?
                                 // logger << "Full:\n" << image.str(soldier, val, BLUE);
-                                array<Coord, MAX_X*MAX_Y/4+1> reachable;
+                                // Together the blue soldiers can reach any position
+                                array<Coord, MAX_POSITIONS> reachable;
                                 uint nr_reachable = 0;
                                 for (uint i=0; i<a; ++i) {
                                     // army == blue
