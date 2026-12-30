@@ -3661,8 +3661,8 @@ int Board::min_nr_moves(bool blue_to_move) const {
 
     for (auto const b: blue()) {
         --parity_count_from[b.parity()];
-        // Also consider blue soldiers on the red base. Red can jump over them
-        // and get closer to the other blue soldiers by more than 1
+        // Include the blue soldiers on the red base. By jumping over them red
+        // can get more than 1 closer to the other blue soldiers in one move
         for (auto const r: red())
             Ndistance_army |= tables.Ndistance(r, b);
         if (b.base_red()) continue;
