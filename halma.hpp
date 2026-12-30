@@ -2460,7 +2460,9 @@ inline ostream& operator<<(ostream& os, Svg const& svg) {
 
 class ThreadData {
   public:
-    inline ThreadData(): signal_generation_{signal_generation.load(memory_order_relaxed)} {
+    // The lowest bit of signal_generation asks the program to stop. Without that
+    // bit signalled() also reports a request from before this thread started
+    inline ThreadData(): signal_generation_{signal_generation.load(memory_order_relaxed) & ~1U} {
     }
     inline ~ThreadData() {
         update_allocated();
