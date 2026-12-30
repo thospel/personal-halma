@@ -3618,20 +3618,33 @@ void NextEntry::extend(SpareAnswers const& answers, PosSet& red, Coord const* be
 }
 
 void NextEntry::remember(SpareAnswers& answers, PosSet const& red, bool possible) const {
+    // How often a red soldier was seen on each position. A set holds for more red
+    // armies if a lost set contains the positions red uses most and an open set
+    // only needs those
+    static thread_local BoardTable<uint64_t> count{};
+    red.any_of([&](Coord pos) {
+        ++count[pos];
+        return false;
+    });
+
+    // The positions to add or remove
+    array<Coord, MAX_X*MAX_Y> positions;
+    uint nr = 0;
+    (possible ? red : board_ - answers.blue - red).any_of([&](Coord pos) {
+        positions[nr++] = pos;
+        return false;
+    });
+    stable_sort(positions.begin(), positions.begin() + nr, [&](Coord left, Coord right) {
+        return possible ? count[left] < count[right] : count[left] > count[right];
+    });
+
     PosSet set = red;
     if (possible) {
-        red.any_of([&](Coord pos) {
-            PosSet const smaller = set - PosSet{pos};
+        for (uint i=0; i<nr; ++i) {
+            PosSet const smaller = set - PosSet{positions[i]};
             if (enter_after_spare(answers.moves, answers.blue, smaller)) set = smaller;
-            return false;
-        });
+        }
     } else {
-        array<Coord, MAX_X*MAX_Y> positions;
-        uint nr = 0;
-        (board_ - answers.blue - red).any_of([&](Coord pos) {
-            positions[nr++] = pos;
-            return false;
-        });
         uint const STEP = 8;
         for (uint i=0; i<nr; i += STEP)
             extend(answers, set, &positions[i], &positions[0] + min(i+STEP, nr));
