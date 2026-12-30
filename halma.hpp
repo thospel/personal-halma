@@ -3021,12 +3021,14 @@ struct Reason {
     }
 };
 
-// The most recently used reasons for one blue army
+// The most recently used reasons for one blue army with or without a spare move
+// (see NextEntry)
 class Reasons {
   public:
     // Forget everything and start with a new blue army
-    void start(PosSet const& blue) COLD;
+    void start(PosSet const& blue, bool spare_move) COLD;
     PosSet const& blue() const { return blue_; }
+    bool spare_move() const { return spare_move_; }
 
     // Whether blue cannot win against this red army for a known reason
     bool explains(PosSet const& red) HOT;
@@ -3070,6 +3072,7 @@ class Reasons {
     void to_front(uint i);
 
     PosSet blue_;
+    bool spare_move_;
     // Work done for this blue army minus the price of all searches for a reason.
     // There is no new search while this is negative
     int64_t credit_;
@@ -3093,7 +3096,8 @@ class ReasonCache {
     // cache is not given to another blue army during that time
     class Claim {
       public:
-        inline Claim(ReasonCache& cache, PosSet const& blue): place_{cache.find(blue)} { ++place_.claims; }
+        inline Claim(ReasonCache& cache, PosSet const& blue, bool spare_move):
+            place_{cache.find(blue, spare_move)} { ++place_.claims; }
         inline ~Claim() { --place_.claims; }
         Claim(Claim const&) = delete;
         Claim& operator=(Claim const&) = delete;
@@ -3113,7 +3117,7 @@ class ReasonCache {
         array<uint64_t, WAYS> last_use;
     };
 
-    Place& find(PosSet const& blue) HOT;
+    Place& find(PosSet const& blue, bool spare_move) HOT;
 
     uint64_t now_ = 0;
     array<Group, 1 << GROUP_BITS> groups_{};
@@ -3125,6 +3129,10 @@ class ReasonCache {
 // use if it provides a jumpee that is needed right now and if some blue soldier
 // can enter the red base on the next move. There are very few such red moves.
 //
+// Blue has a spare move if exactly one of the remaining blue moves does not have
+// to take a soldier from outside the red base onto it. After that move every
+// remaining blue move must do so.
+//
 // If a test returns false the game cannot be won in time. If it returns true
 // nothing is known.
 class NextEntry {
@@ -3134,10 +3142,13 @@ class NextEntry {
     // for each red move that is made
     static int const DEPTH_RED  = 0;
     static int const DEPTH_BLUE = 4;
+    // Number of moves to look ahead after the spare move and the next red move
+    static int const DEPTH_SPARE = 3;
   public:
     // Maximum number of blue armies whose reasons are in use at the same time: the
     // one blue starts with and one for each red move that is tried
     static uint const NR_CLAIMS_MAX = 1 + DEPTH_BLUE/2;
+    static_assert(DEPTH_SPARE < DEPTH_BLUE, "NR_CLAIMS_MAX is too low for DEPTH_SPARE");
 
     // Must be called after setting up tables
     void init() COLD;
@@ -3147,12 +3158,15 @@ class NextEntry {
     // A position from which many red moves are tried
     struct Source {
         Source() {}
-        Source(Army const& blue, Army const& red) HOT;
+        Source(Army const& blue, Army const& red, bool spare_move) HOT;
 
         PosSet blue, red;
         // The blue army or its mirror image
         PosSet unique_blue;
-        // A number for unique_blue. Only valid in the thread that made it
+        // Whether blue has a spare move
+        bool spare_move;
+        // A number for the combination of unique_blue and spare_move. Only valid in
+        // the thread that made it
         uint64_t blue_id;
         // Whether unique_blue is the mirror image
         bool mirrored;
@@ -3171,6 +3185,20 @@ class NextEntry {
     static int const DEPTH_REASON = 2;
     // Maximum number of positions to look at for one test during that search
     static uint const REASON_POSITIONS = 200;
+
+    // The spare moves a blue army can use without losing. They only depend on the
+    // blue army, so some of them may be impossible on a board with a red army
+    struct SpareMoves {
+        struct Soldier {
+            PosSet from;
+            // Positions that can be reached by a slide, and all others
+            PosSet slides, jumps;
+        };
+        uint nr = 0;
+        array<Soldier, MAX_ARMY> soldiers;
+        // Whether blue can also use the spare move to pass
+        bool pass;
+    };
 
     // What the next red move must achieve
     struct Goal {
@@ -3211,6 +3239,9 @@ class NextEntry {
     bool red_possible (Work& work, PosSet const& blue, PosSet const& red, Goal goal, uint nr, uint red_on_base, int depth) const;
     bool blue_possible(Work& work, PosSet const& blue, PosSet const& red,            uint nr, uint red_on_base, int depth) const;
 
+    // The same test when blue is to move and has a spare move
+    bool spare_possible(Work& work, PosSet const& blue, PosSet const& red,           uint nr, uint red_on_base, int depth) const;
+
     // The same tests for a set of red armies. They return true if they would
     // return true for any of these armies. They can also return true if that is
     // not the case.
@@ -3218,6 +3249,19 @@ class NextEntry {
     //           more the result is true
     bool red_possible (PosSet const& blue, RedArmies const& red, Goal goal, uint nr, int depth, uint& budget) const;
     bool blue_possible(PosSet const& blue, RedArmies const& red,            uint nr, int depth, uint& budget) const;
+    bool spare_possible(PosSet const& blue, RedArmies const& red,           uint nr, int depth, uint& budget) const;
+    // blue_possible() or spare_possible() for the blue army of these reasons
+    bool blue_possible(Reasons const& reasons, RedArmies const& red,        uint nr, int depth, uint& budget) const;
+
+    // Whether a blue soldier in outside can enter one of the holes
+    bool can_enter(PosSet const& outside, PosSet const& holes, PosSet const& empty, Jumpees const& jumpees) const;
+    // The spare moves of the blue army the current thread is working on
+    static SpareMoves& spare_moves();
+    void find_spare_moves(PosSet const& blue) const;
+    // Call test(blue army after the move) for each spare move until one returns
+    // true. Returns whether that happened
+    template<class Test>
+    bool any_spare_move(PosSet const& blue, PosSet const& empty, Jumpees const& jumpees, Test test) const;
 
     // Blue is to move and cannot win against red. Remember that, and look for the
     // reason if that is worth it.
@@ -3225,7 +3269,7 @@ class NextEntry {
     void failed(Reasons& reasons, PosSet const& red, uint nr, uint64_t nr_positions) const;
     // Make red as large as possible while blue_possible() stays false. Tries the
     // positions from begin to end together, and if that fails each half
-    void extend(PosSet const& blue, RedArmies& red, Coord const* begin, Coord const* end,
+    void extend(Reasons const& reasons, RedArmies& red, Coord const* begin, Coord const* end,
                 uint nr, int depth, uint& nr_positions) const COLD;
 
     // The reasons remembered by the current thread

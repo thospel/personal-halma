@@ -2954,8 +2954,9 @@ bool NextEntry::allow_entry(Goal& goal, PosSet const& outside, PosSet const& blu
     return false;
 }
 
-void Reasons::start(PosSet const& blue) {
+void Reasons::start(PosSet const& blue, bool spare_move) {
     blue_ = blue;
+    spare_move_ = spare_move;
     credit_ = 0;
     seen_ = 0;
     size_ = 0;
@@ -3029,14 +3030,17 @@ uint Reasons::order(Order& positions) const {
     return nr;
 }
 
-ReasonCache::Place& ReasonCache::find(PosSet const& blue) {
-    uint64_t const hash = blue.hash() | 1;
+ReasonCache::Place& ReasonCache::find(PosSet const& blue, bool spare_move) {
+    // Different for the same blue army with and without a spare move
+    uint64_t const hash = (spare_move ? ~blue.hash() : blue.hash()) | 1;
     uint const g = hash >> (64 - GROUP_BITS);
     Group& group = groups_[g];
     auto& places = places_[g];
 
     for (uint i=0; i<WAYS; ++i)
-        if (group.hash[i] == hash && (places[i].reasons.blue() ^ blue).empty()) {
+        if (group.hash[i] == hash &&
+            places[i].reasons.spare_move() == spare_move &&
+            (places[i].reasons.blue() ^ blue).empty()) {
             group.last_use[i] = ++now_;
             return places[i];
         }
@@ -3052,7 +3056,7 @@ ReasonCache::Place& ReasonCache::find(PosSet const& blue) {
     if (oldest == WAYS) throw_logic("All places in a group of reasons are claimed");
     group.hash[oldest] = hash;
     group.last_use[oldest] = ++now_;
-    places[oldest].reasons.start(blue);
+    places[oldest].reasons.start(blue, spare_move);
     return places[oldest];
 }
 
@@ -3150,17 +3154,17 @@ bool NextEntry::red_possible(PosSet const& blue, RedArmies const& red, Goal goal
     });
 }
 
-void NextEntry::extend(PosSet const& blue, RedArmies& red, Coord const* begin, Coord const* end,
+void NextEntry::extend(Reasons const& reasons, RedArmies& red, Coord const* begin, Coord const* end,
                        uint nr, int depth, uint& nr_positions) const {
     PosSet positions;
     for (Coord const* pos = begin; pos != end; ++pos)
         positions = positions | PosSet{*pos};
-    positions = positions - blue;
+    positions = positions - reasons.blue();
     RedArmies const larger{red.sure - positions, red.possible | positions};
     if (((larger.sure ^ red.sure) | (larger.possible ^ red.possible)).empty()) return;
 
     uint budget = REASON_POSITIONS;
-    bool const possible = blue_possible(blue, larger, nr, depth, budget);
+    bool const possible = blue_possible(reasons, larger, nr, depth, budget);
     nr_positions += REASON_POSITIONS - budget;
     if (!possible) {
         red = larger;
@@ -3168,19 +3172,18 @@ void NextEntry::extend(PosSet const& blue, RedArmies& red, Coord const* begin, C
     }
     if (end - begin == 1) return;
     Coord const* const middle = begin + (end - begin) / 2;
-    extend(blue, red, begin, middle, nr, depth, nr_positions);
-    extend(blue, red, middle, end,   nr, depth, nr_positions);
+    extend(reasons, red, begin, middle, nr, depth, nr_positions);
+    extend(reasons, red, middle, end,   nr, depth, nr_positions);
 }
 
 void NextEntry::failed(Reasons& reasons, PosSet const& red, uint nr, uint64_t nr_positions) const {
     if (!reasons.failed(red, nr_positions)) return;
 
-    PosSet const& blue = reasons.blue();
     uint nr_searched = 0;
     for (int depth = 0; depth <= DEPTH_REASON; depth += 2) {
         RedArmies armies{red, red};
         uint budget = REASON_POSITIONS;
-        bool const possible = blue_possible(blue, armies, nr, depth, budget);
+        bool const possible = blue_possible(reasons, armies, nr, depth, budget);
         nr_searched += REASON_POSITIONS - budget;
         if (possible) continue;
 
@@ -3188,8 +3191,8 @@ void NextEntry::failed(Reasons& reasons, PosSet const& red, uint nr, uint64_t nr
         uint const nr_order = reasons.order(positions);
         uint const STEP = 32;
         for (uint i=0; i<nr_order; i += STEP)
-            extend(blue, armies, &positions[i], &positions[0] + min(i+STEP, nr_order), nr, depth, nr_searched);
-        reasons.add(Reason{board_ - blue - armies.possible, armies.sure});
+            extend(reasons, armies, &positions[i], &positions[0] + min(i+STEP, nr_order), nr, depth, nr_searched);
+        reasons.add(Reason{board_ - reasons.blue() - armies.possible, armies.sure});
         break;
     }
     reasons.pay(nr_searched);
@@ -3226,7 +3229,7 @@ bool NextEntry::red_possible(Work& work, PosSet const& blue, PosSet const& red, 
         if (blockers.empty()) goal.targets = goal.targets & connect;
     }
 
-    ReasonCache::Claim const reasons{work.reasons, blue};
+    ReasonCache::Claim const reasons{work.reasons, blue, false};
     Reasons::Holding holding;
     reasons->restrict_targets(red, goal.targets, holding);
     return goal.targets.any_of([&](Coord to) {
@@ -3291,6 +3294,127 @@ bool NextEntry::blue_possible(Work& work, PosSet const& blue, PosSet const& red,
     });
 }
 
+NextEntry::SpareMoves& NextEntry::spare_moves() {
+    static thread_local SpareMoves moves;
+    return moves;
+}
+
+void NextEntry::find_spare_moves(PosSet const& blue) const {
+    ParityCount parity_count = tables.parity_count();
+    EdgeSlides edge_slides = 0;
+    int edge_count = 0;
+    blue.any_of([&](Coord pos) {
+        --parity_count[pos.parity()];
+        edge_slides += pos.edge_slides();
+        edge_count  += pos.edge_red();
+        return false;
+    });
+
+    SpareMoves& moves = spare_moves();
+    moves.nr = 0;
+    moves.pass = min_extra_moves(parity_count, edge_slides, edge_count) <= 0;
+    blue.any_of([&](Coord from) {
+        ParityCount parity_left = parity_count;
+        ++parity_left[from.parity()];
+        EdgeSlides const edge_slides_left = edge_slides - from.edge_slides();
+        int const edge_count_left = edge_count - from.edge_red();
+        // Whether a move to pos leaves only moves that enter the red base
+        auto const useful = [&](Coord pos) {
+            ParityCount parity_moved = parity_left;
+            --parity_moved[pos.parity()];
+            return min_extra_moves(parity_moved,
+                                   edge_slides_left + pos.edge_slides(),
+                                   edge_count_left  + pos.edge_red()) <= 0;
+        };
+        // For a position that is not on the red edge only the parity matters
+        array<signed char, 4> useful_parity;
+        useful_parity.fill(-1);
+
+        PosSet to;
+        (board_ - blue).any_of([&](Coord pos) {
+            // Entering the red base is not a spare move, and a soldier that
+            // leaves the red base has no time to come back
+            if (pos.base_red() != from.base_red()) return false;
+            if (pos.edge_red()) {
+                if (useful(pos)) to.set(pos);
+                return false;
+            }
+            auto& result = useful_parity[pos.parity()];
+            if (result < 0) result = useful(pos);
+            if (result) to.set(pos);
+            return false;
+        });
+        if (!to.empty()) {
+            PosSet const soldier{from};
+            PosSet const near = to & slides(soldier);
+            moves.soldiers[moves.nr++] = {soldier, near, to - near};
+        }
+        return false;
+    });
+}
+
+template<class Test>
+bool NextEntry::any_spare_move(PosSet const& blue, PosSet const& empty, Jumpees const& jumpees, Test test) const {
+    SpareMoves const& moves = spare_moves();
+    if (moves.pass && test(blue)) return true;
+    for (uint i=0; i<moves.nr; ++i) {
+        auto const& soldier = moves.soldiers[i];
+        PosSet to = soldier.slides & empty;
+        if (!soldier.jumps.empty())
+            to = to | (soldier.jumps & reachable(soldier.from, jumpees, empty));
+        PosSet const blue_left = blue - soldier.from;
+        if (to.any_of([&](Coord pos) { return test(blue_left | PosSet{pos}); })) return true;
+    }
+    return false;
+}
+
+bool NextEntry::can_enter(PosSet const& outside, PosSet const& holes, PosSet const& empty, Jumpees const& jumpees) const {
+    PosSet const sources = reachable(holes, jumpees, empty);
+    return !((jumps(sources, jumpees) | slides(holes)) & outside).empty();
+}
+
+bool NextEntry::spare_possible(Work& work, PosSet const& blue, PosSet const& red, uint nr, uint red_on_base, int depth) const {
+    ++work.nr_positions;
+    // There are nr red moves left, and every red soldier on the red base needs one
+    // of them to leave
+    if (red_on_base > nr) return false;
+
+    PosSet const occupied = blue | red;
+    PosSet const empty    = board_ - occupied;
+    Jumpees const jumpees{occupied};
+    // Blue keeps the spare move if a soldier enters. Do not look any further
+    if (can_enter(blue - red_base_, red_base_ & empty, empty, jumpees)) return true;
+
+    Lines const lines_red = red.lines();
+    return any_spare_move(blue, empty, jumpees, [&](PosSet const& moved) {
+        Goal const next = goal(moved - red_base_, lines_red | moved.lines(), board_ - moved - red);
+        return red_possible(work, moved, red, next, nr, red_on_base, depth);
+    });
+}
+
+bool NextEntry::spare_possible(PosSet const& blue, RedArmies const& red, uint nr, int depth, uint& budget) const {
+    if (budget == 0) return true;
+    --budget;
+    if ((red.sure & red_base_).count() > nr) return false;
+
+    PosSet const empty = board_ - blue - red.sure;
+    Jumpees const jumpees{blue | red.possible};
+    if (can_enter(blue - red_base_, red_base_ & empty, empty, jumpees)) return true;
+
+    Lines const lines_red = red.possible.lines();
+    return any_spare_move(blue, empty, jumpees, [&](PosSet const& moved) {
+        Goal const next = goal(moved - red_base_, lines_red | moved.lines(), board_ - moved - red.sure);
+        // The blue soldier can only go there if there is no red soldier
+        return red_possible(moved, RedArmies{red.sure, red.possible - moved}, next, nr, depth, budget);
+    });
+}
+
+bool NextEntry::blue_possible(Reasons const& reasons, RedArmies const& red, uint nr, int depth, uint& budget) const {
+    return reasons.spare_move() ?
+        spare_possible(reasons.blue(), red, nr, depth, budget) :
+        blue_possible (reasons.blue(), red, nr, depth, budget);
+}
+
 bool NextEntry::red_to_move(Army const& blue, Army const& red, uint moved, Coord pos) const {
     PosSet const blue_set = (PosSet{blue} - PosSet{blue[moved]}) | PosSet{pos};
     PosSet const red_set{red};
@@ -3303,8 +3427,8 @@ bool NextEntry::red_to_move(Army const& blue, Army const& red, uint moved, Coord
                         DEPTH_RED);
 }
 
-NextEntry::Source::Source(Army const& blue_army, Army const& red_army):
-    blue{blue_army}, red{red_army} {
+NextEntry::Source::Source(Army const& blue_army, Army const& red_army, bool with_spare_move):
+    blue{blue_army}, red{red_army}, spare_move{with_spare_move} {
     // On a square board a position and its mirror image have the same result, so
     // always use the same one of the two blue armies
     PosSet const mirror = blue.mirror();
@@ -3312,10 +3436,13 @@ NextEntry::Source::Source(Army const& blue_army, Army const& red_army):
     unique_blue = mirrored ? mirror : blue;
 
     static thread_local PosSet last_blue;
+    static thread_local bool last_spare_move;
     static thread_local uint64_t last_id = 0;
-    if (last_id == 0 || !(unique_blue ^ last_blue).empty()) {
+    if (last_id == 0 || spare_move != last_spare_move || !(unique_blue ^ last_blue).empty()) {
         last_blue = unique_blue;
+        last_spare_move = spare_move;
         ++last_id;
+        if (spare_move) next_entry.find_spare_moves(unique_blue);
     }
     blue_id = last_id;
 }
@@ -3343,11 +3470,14 @@ bool NextEntry::blue_to_move(Source const& source, Coord from, Coord to) const {
 
     PosSet const& blue = source.unique_blue;
     Work work{reason_cache()};
-    ReasonCache::Claim const reasons{work.reasons, blue};
+    ReasonCache::Claim const reasons{work.reasons, blue, source.spare_move};
     bool possible = false;
     if (!reasons->explains(red)) {
         uint const nr = (blue - red_base_).count();
-        possible = blue_possible(work, blue, red, nr, (red & red_base_).count(), DEPTH_BLUE);
+        uint const red_on_base = (red & red_base_).count();
+        possible = source.spare_move ?
+            spare_possible(work, blue, red, nr, red_on_base, DEPTH_SPARE) :
+            blue_possible (work, blue, red, nr, red_on_base, DEPTH_BLUE);
         if (!possible) failed(*reasons, red, nr, work.nr_positions);
     }
     cached_red[index] = red;
@@ -3356,15 +3486,18 @@ bool NextEntry::blue_to_move(Source const& source, Coord from, Coord to) const {
 }
 
 PosSet NextEntry::red_targets(Source const& source) const {
-    PosSet const occupied = source.blue | source.red;
-    PosSet const outside  = source.blue - red_base_;
-    Goal next = goal(outside, occupied.lines(), board_ - occupied);
-    if (next.targets.empty()) return next.targets;
-    if (allow_entry(next, outside, source.blue, Jumpees{occupied}) && !next.urgent)
-        next.targets = board_;
+    PosSet targets = board_;
+    if (!source.spare_move) {
+        PosSet const occupied = source.blue | source.red;
+        PosSet const outside  = source.blue - red_base_;
+        Goal next = goal(outside, occupied.lines(), board_ - occupied);
+        if (next.targets.empty()) return next.targets;
+        if (!allow_entry(next, outside, source.blue, Jumpees{occupied}) || next.urgent)
+            targets = next.targets;
+    }
 
-    ReasonCache::Claim const reasons{reason_cache(), source.unique_blue};
-    PosSet targets = source.mirrored ? next.targets.mirror() : next.targets;
+    ReasonCache::Claim const reasons{reason_cache(), source.unique_blue, source.spare_move};
+    if (source.mirrored) targets = targets.mirror();
     Reasons::Holding holding;
     reasons->restrict_targets(source.mirrored ? source.red.mirror() : source.red, targets, holding);
     return source.mirrored ? targets.mirror() : targets;

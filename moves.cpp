@@ -159,6 +159,13 @@ Statistics NAME(uint thid,
         int const extra_moves_from = min_extra_moves(parity_blue, edge_slides_from, edge_count_from);
         // All blue moves must now be from off base to on_base:
         bool const blue_base_only = available_moves <= off_base_from*2;
+#if !BLUE_TO_MOVE
+        // Whether to look a few moves ahead after each red move. This is done if at
+        // most one blue move does not have to be from off base to on_base. The
+        // backtrack only does it if there is no such blue move, since otherwise the
+        // look-ahead would take more time than it saves there
+        bool const blue_look_ahead = available_moves <= off_base_from*2 + (BACKTRACK ? 0 : 2);
+#endif // !BLUE_TO_MOVE
         // All blue moves must now be jumps from off base to on_base:
         // (without a parity deficit slides are still possible if their parity
         //  changes cancel out)
@@ -359,12 +366,11 @@ Statistics NAME(uint thid,
 #endif // BLUE_TO_MOVE
 
 #if !BLUE_TO_MOVE
-            // Only used if all blue moves must be from off base to on base:
-            // The positions red may move to
+            // Only used if blue_look_ahead: The positions red may move to
             PosSet red_targets;
             NextEntry::Source source;
-            if (blue_base_only) {
-                source = NextEntry::Source{blue, red};
+            if (blue_look_ahead) {
+                source = NextEntry::Source{blue, red, !blue_base_only};
                 red_targets = next_entry.red_targets(source);
                 if (red_targets.empty()) {
                     if (VERBOSE) logger << "  Prune no blue soldier can enter in time\n" << flush;
@@ -537,7 +543,7 @@ Statistics NAME(uint thid,
                         }
                         continue;
                     }
-                    if (blue_base_only && !red_targets.get(val)) {
+                    if (blue_look_ahead && !red_targets.get(val)) {
                         if (VERBOSE) {
                             logger << "   Move " << soldier << " to " << val << "\n";
                             logger << "   Prune red move does not help blue in time\n";
@@ -844,14 +850,15 @@ Statistics NAME(uint thid,
                                 }
                                 continue;
                             }
-                            if (!next_entry.blue_to_move(source, soldier, val)) {
-                                if (VERBOSE) {
-                                    logger << "   Move " << soldier << " to " << val << "\n";
-                                    logger << "   Prune no blue soldier can enter in time\n";
-                                    logger.flush();
-                                }
-                                continue;
+                        }
+                        if (blue_look_ahead &&
+                            !next_entry.blue_to_move(source, soldier, val)) {
+                            if (VERBOSE) {
+                                logger << "   Move " << soldier << " to " << val << "\n";
+                                logger << "   Prune no blue soldier can enter in time\n";
+                                logger.flush();
                             }
+                            continue;
                         }
                         if (blue_base_only) {
                             uint r_top = red_top;
