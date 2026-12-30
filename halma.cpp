@@ -3527,8 +3527,13 @@ bool NextEntry::enter_after_spare(SpareMoves const& moves, PosSet const& blue, P
         spare_to = spare_to | moves.soldiers[i].slides | moves.soldiers[i].jumps;
     PosSet const targets    = extend_two(outside | (spare_to - red_base_), jumpees, land, red2);
     PosSet const red_beyond = jumps(red_jumps, Jumpees{board_}) - red_jumps;
+    // red_jumps combines the results of different first moves. So red can also need the
+    // spare move to reach a position in red_jumps, and then jump over the soldier of the
+    // first move
+    PosSet const red_beyond0 = jumps(red_jumps0, Jumpees{board_}) - red_jumps0;
     PosSet const useful =
-        entries | connections(sources, targets) | connections(red_jumps, red_beyond);
+        entries | connections(sources, targets) |
+        connections(red_jumps,  red_beyond) | connections(red_jumps0, red_beyond0);
 
     // Whether a soldier can enter after the spare move from from to to
     auto const enter = [&](PosSet const& from, PosSet const& to) {
