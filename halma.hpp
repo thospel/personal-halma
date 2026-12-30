@@ -3150,7 +3150,7 @@ class NextEntry {
     // Red is to move. The game can only be won in time if red moves to one of
     // the returned positions (or passes if the result contains a red position)
     NOINLINE PosSet red_targets(Source const& source) const HOT;
-    // Blue is to move after red moved from from to to
+    // Blue is to move after a red soldier moved from position from to position to
     NOINLINE bool blue_to_move(Source const& source, Coord from, Coord to) const HOT;
   private:
     // Each thread remembers 2^CACHE_BITS results, 40 bytes each
@@ -3166,7 +3166,8 @@ class NextEntry {
     struct Goal {
         // The move must go to one of these positions
         PosSet targets;
-        // false: only needed if no blue soldier can enter the red base yet
+        // Whether red must move to one of the targets even if a blue soldier can
+        // already enter the red base
         bool urgent;
     };
 
@@ -3188,7 +3189,7 @@ class NextEntry {
     //   blue:     positions a blue soldier cannot use
     bool allow_entry(Goal& goal, PosSet const& outside, PosSet const& blue, Jumpees const& jumpees) const;
 
-    // The tests themselves.
+    // Test if the game can still be won in time when red or blue is to move.
     //   nr:          number of blue soldiers outside the red base
     //   red_on_base: number of red soldiers on the red base
     //   work:        what the thread needs during the look-ahead
