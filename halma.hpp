@@ -1938,6 +1938,12 @@ void BoardSubsetRedBuilder::insert(ArmyId red_value) {
     if (armies_ == armies_end_) resize();
 }
 
+// How a game ends: the last blue move and the red army on the final board
+struct Solution {
+    Move last_move;
+    Army red;
+};
+
 class BoardSetBase {
     friend class BoardSubsetRefBase;
   public:
@@ -1947,16 +1953,17 @@ class BoardSetBase {
     size_t size() const PURE { return size_; }
     bool empty() const PURE { return size() == 0; }
     ArmyId back_id() const PURE { return top_-1; }
-    bool solve(ArmyId solution_id, Army const& solution) {
+    bool solve(ArmyId solution_id, Move const& last_move, Army const& red) {
         if (solution_id_) return false;
         lock_guard<mutex> lock{exclude_};
         if (solution_id_) return false;
         solution_id_ = solution_id;
-        solution_ = solution;
+        solution_.last_move = last_move;
+        solution_.red = red;
         return true;
     }
     ArmyId solution_id() const PURE { return solution_id_; }
-    Army const& solution() const PURE { return solution_; }
+    Solution const& solution() const PURE { return solution_; }
     // Non copyable
     BoardSetBase(BoardSetBase const&) = delete;
     BoardSetBase& operator=(BoardSetBase const&) = delete;
@@ -1976,7 +1983,7 @@ class BoardSetBase {
 
     atomic<size_t> size_;
     mutex exclude_;
-    Army solution_;
+    Solution solution_;
     ArmyId solution_id_;
     atomic<ArmyId> from_;
     atomic<ArmyId> top_;
@@ -3398,28 +3405,30 @@ class ArmyFilter {
 
 // Tells the backtrack which armies can still become the final army.
 //
-// The search saves which armies occur in each set. When the final position is
-// known, clean() walks through the sets from the last to the first. It only keeps
-// an army if a single move could turn it into one of the armies it kept in the next
-// set of the same color. During that move the other color has one of the armies that
-// were kept in the set in between. At least one of these armies must leave the start
-// and end position of the move empty and have the soldiers to jump over. (If there
-// are very many of these armies, only some are tried and the move can be accepted
-// without finding one.)
+// The search saves which armies occur in each set. When the last blue move and the
+// final position are known, clean() walks through the sets from the last to the
+// first. Just before the last move there is only one possible blue army. In the sets
+// before that, clean() only keeps an army if a single move could turn it into one of
+// the armies it kept in the next set of the same color. During that move the other
+// color has one of the armies that were kept in the set in between. At least one of
+// these armies must leave the start and end position of the move empty and have the
+// soldiers to jump over. (If there are very many of these armies, only some are
+// tried and the move can be accepted without finding one.)
 //
 // Of an army and its mirror image only one is saved, but they are tested and kept
 // separately. So the armies of both colors in a possible position have the same
 // orientation.
 //
-// All armies of a game that reaches the final position are kept: each of them or
-// its mirror image was saved, and a single move turns it into the next army of the
-// same color in that game, while the army of the other color was kept too.
+// All armies of a game that reaches the final position with that last move are kept:
+// each of them or its mirror image was saved, and a single move turns it into the
+// next army of the same color in that game, while the army of the other color was
+// kept too.
 class UsefulArmies {
   public:
     // Set nr_moves consists of the boards with nr_moves moves left
     void save(uint nr_moves, ArmySet const& armies);
-    // The game ends with final_red and a filled red base in set last_set
-    void clean(Army const& final_red, uint last_set);
+    // The game ends with solution in set last_set
+    void clean(Solution const& solution, uint last_set);
     void clear();
     bool empty() const PURE { return armies_.empty(); }
     inline SumHash const& sum_hash() const { return sum_hash_; }
