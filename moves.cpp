@@ -160,6 +160,34 @@ Statistics NAME(uint thid,
         bool const blue_jump_only = blue_base_only && !slides && !tables.slides_can_cancel();
 
 #if BLUE_TO_MOVE
+        // Results of min_slides and min_extra_moves after a blue soldier moved
+        // to a position that is not on the red edge. They only depend on which
+        // soldier moves and on the parity of the position it moves to
+        struct AfterMove {
+            int slides;
+            int extra_moves;
+        };
+        using AfterMoves = array<array<AfterMove, 4>, MAX_ARMY>;
+        auto const after_moves = [](Army const& army, ParityCount const& parity_count, EdgeSlides edge_slides, int edge_count) {
+            AfterMoves result;
+            for (uint a=0; a<ARMY; ++a) {
+                Coord const soldier = army[a];
+                for (Parity parity=0; parity<4; ++parity) {
+                    ParityCount parity_c = parity_count;
+                    ++parity_c[soldier.parity()];
+                    --parity_c[parity];
+                    result[a][parity].slides = min_slides(parity_c);
+                    result[a][parity].extra_moves =
+                        min_extra_moves(parity_c, edge_slides - soldier.edge_slides(), edge_count - soldier.edge_red());
+                }
+            }
+            return result;
+        };
+        AfterMoves const after_moves_normal =
+            after_moves(bZ, parity_blue, edge_slides_from, edge_count_from);
+        AfterMoves const after_moves_symmetric =
+            after_moves(bZ_symmetric, parity_blue_symmetric, edge_slides_from_symmetric, edge_count_from);
+
         array<ParityCount, 3> non_blue_count;
         uint32_t red_filled_from = 0;
         if (available_moves <= off_base_from*2+3) {
@@ -207,6 +235,8 @@ Statistics NAME(uint thid,
                 symmetry ? parity_blue_symmetric : parity_blue;
             EdgeSlides const edge_slides_army =
                 symmetry ? edge_slides_from_symmetric : edge_slides_from;
+            AfterMoves const& after_moves_army =
+                symmetry ? after_moves_symmetric : after_moves_normal;
             ArmyMapper const& mapper =
                 symmetry ? b_mapper.symmetric() : b_mapper.normal();
 #else  // BLUE_TO_MOVE
@@ -225,12 +255,24 @@ Statistics NAME(uint thid,
             if (VERBOSE)
                 logger << "  From: [" << blue_id << ", " << red_id << ", " << symmetry << "] " << available_moves << " moves\n" << image << flush;
 
-            // Also consider blue soldiers on the red base. Red can jump over
-            // them and get closer to the other blue soldiers by more than 1
+            // The distance between the armies can only lower the number of moves
+            // that follows from the distance to the red base (see pre_moves).
+            // So Ndistance_army is not needed, and stays infinite, if even the
+            // distance to the red base is no reason to prune
             Nbits Ndistance_army = tables.Ninfinity();
-            for (auto const b: blue)
-                for (auto const r: red)
-                    Ndistance_army |= tables.Ndistance(b, r);
+            bool has_distance_army = false;
+            auto const calculate_distance_army = [&]() {
+                if (has_distance_army) return;
+                has_distance_army = true;
+                // Include the blue soldiers on the red base. By jumping over them
+                // red can get more than 1 closer to the other blue soldiers in one
+                // move
+                for (auto const b: blue)
+                    for (auto const r: red)
+                        Ndistance_army |= tables.Ndistance(b, r);
+            };
+            if (2*(distance_red + off_base_from) - BLUE_TO_MOVE > available_moves)
+                calculate_distance_army();
             int const distance_army = __builtin_clz(Ndistance_army);
 
             if (VERBOSE) {
@@ -313,9 +355,7 @@ Statistics NAME(uint thid,
             // The positions red may move to
             PosSet red_targets;
             NextEntry::Source source;
-            // The backtrack does not use NextEntry (here and below). NextEntry only
-            // rejects positions that cannot be won, so leaving it out is safe
-            if (!BACKTRACK && blue_base_only) {
+            if (blue_base_only) {
                 source = NextEntry::Source{blue, red};
                 red_targets = next_entry.red_targets(source);
                 if (red_targets.empty()) {
@@ -456,7 +496,24 @@ Statistics NAME(uint thid,
                     // army[a] = Coord{reachable[i]};
                     auto const val = reachable[i];
 #if !BLUE_TO_MOVE
-                    if (!BACKTRACK && blue_base_only && !red_targets.get(val)) {
+                    // These tests are cheap, so do them before all others
+                    if (unidirectional_red && val.progress() >= soldier.progress() && val.progress() != 0) {
+                        if (VERBOSE) {
+                            logger << "   Move " << soldier << " to " << val << "\n";
+                            logger << "   Prune RED makes no progress\n";
+                            logger.flush();
+                        }
+                        continue;
+                    }
+                    if (california_red && soldier.base_blue() > val.base_blue()) {
+                        if (VERBOSE) {
+                            logger << "   Move " << soldier << " to " << val << "\n";
+                            logger << "   Prune RED cannot leave BLUE base\n";
+                            logger.flush();
+                        }
+                        continue;
+                    }
+                    if (blue_base_only && !red_targets.get(val)) {
                         if (VERBOSE) {
                             logger << "   Move " << soldier << " to " << val << "\n";
                             logger << "   Prune red move does not help blue in time\n";
@@ -471,12 +528,10 @@ Statistics NAME(uint thid,
                     int edge_c;
 #endif // BLUE_TO_MOVE
 
-                    Nbits Ndistance_a = Ndistance_army;
                     {
 #if BLUE_TO_MOVE
                         Nbits Ndistance_r = Ndistance_red;
                         auto off      = off_base;
-                        auto parity_c = parity_count;
                         edge_c        = edge_count;
 
                         if (val.base_red()) {
@@ -501,14 +556,27 @@ Statistics NAME(uint thid,
                             edge_c += val.edge_red();
                             Ndistance_r |=  val.Ndistance_base_red();
                         }
-                        for (auto const r: red)
-                            Ndistance_a |= tables.Ndistance(val, r);
                         int const distance_red  = __builtin_clz(Ndistance_r);
+                        auto const& after_move = after_moves_army[a][val.parity()];
+                        int const slides = after_move.slides;
+                        int extra_moves  = after_move.extra_moves;
+                        if (val.edge_red()) {
+                            auto parity_c = parity_count;
+                            --parity_c[val.parity()];
+                            extra_moves = min_extra_moves(parity_c, edge_slides_rest + val.edge_slides(), edge_c);
+                        }
+                        // The distance between the armies is only needed if it
+                        // decides if this move is pruned
+                        Nbits Ndistance_a = tables.Ninfinity();
+                        if (2*(max(extra_moves, 0) + off) <  available_moves &&
+                            2*(distance_red        + off) >= available_moves) {
+                            calculate_distance_army();
+                            Ndistance_a = Ndistance_army;
+                            for (auto const r: red)
+                                Ndistance_a |= tables.Ndistance(val, r);
+                        }
                         int const distance_army = __builtin_clz(Ndistance_a);
                         int const pre_moves = min(distance_army / 2, distance_red);
-                        --parity_c[val.parity()];
-                        int const slides = min_slides(parity_c);
-                        int const extra_moves = min_extra_moves(parity_c, edge_slides_rest + val.edge_slides(), edge_c);
                         int blue_moves = max(pre_moves, extra_moves) + off;
                         needed_moves = 2*blue_moves;
 #else // BLUE_TO_MOVE
@@ -543,8 +611,10 @@ Statistics NAME(uint thid,
                         // We won't notice an increase in army distance, but
                         // these are rare and will be discovered in the late
                         // prune
-                        for (auto const b: blue)
-                            Ndistance_a |= tables.Ndistance(val, b);
+                        Nbits Ndistance_a = Ndistance_army;
+                        if (has_distance_army)
+                            for (auto const b: blue)
+                                Ndistance_a |= tables.Ndistance(val, b);
                         int distance_army = __builtin_clz(Ndistance_a);
                         int pre_moves = min((distance_army + 1) / 2, distance_red);
                         int blue_moves = max(pre_moves, extra_moves_from) + off_base_from;
@@ -576,7 +646,7 @@ Statistics NAME(uint thid,
                                 }
                                 continue;
                             }
-                            if (!BACKTRACK && !next_entry.red_to_move(blue, red, a, val)) {
+                            if (!next_entry.red_to_move(blue, red, a, val)) {
                                 if (VERBOSE) {
                                     logger << "   Move " << soldier << " to " << val << "\n";
                                     logger << "   Prune no blue soldier can enter in time\n";
@@ -737,7 +807,7 @@ Statistics NAME(uint thid,
                                 }
                                 continue;
                             }
-                            if (!BACKTRACK && !next_entry.blue_to_move(source, soldier, val)) {
+                            if (!next_entry.blue_to_move(source, soldier, val)) {
                                 if (VERBOSE) {
                                     logger << "   Move " << soldier << " to " << val << "\n";
                                     logger << "   Prune no blue soldier can enter in time\n";
@@ -829,22 +899,6 @@ Statistics NAME(uint thid,
                                     continue;
                                 }
                             }
-                        }
-                        if (unidirectional_red && val.progress() >= soldier.progress() && val.progress() != 0) {
-                            if (VERBOSE) {
-                                logger << "   Move " << soldier << " to " << val << "\n";
-                                logger << "   Prune RED makes no progress\n";
-                                logger.flush();
-                            }
-                            continue;
-                        }
-                        if (california_red && soldier.base_blue() > val.base_blue()) {
-                            if (VERBOSE) {
-                                logger << "   Move " << soldier << " to " << val << "\n";
-                                logger << "   Prune RED cannot leave BLUE base\n";
-                                logger.flush();
-                            }
-                            continue;
                         }
 #endif // BLUE_TO_MOVE
                     }
