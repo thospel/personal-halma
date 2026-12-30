@@ -3818,10 +3818,10 @@ void Svg::html_header(uint nr_moves, int target_moves, bool terminated, bool sol
     std::ostringstream title;
     imbue(title);
     title << "Size " << X << "x" << Y << ", Army " << ARMY << ", Ruleset " << RULES << ": ";
-    if (solved)
-        title << "Solved in " << nr_moves << " moves";
-    else if (terminated)
+    if (terminated)
         title << "Terminated run";
+    else if (solved)
+        title << "Solved in " << nr_moves << " moves";
     else
         title << "Failed after " << nr_moves << " moves";
 
@@ -4209,7 +4209,7 @@ void Svg::write(time_t start_time, time_t stop_time,
     bool terminated = is_terminated();
     int target_moves = stats_list_solve.size() ? stats_list_solve[0].available_moves() : solution_moves;
     uint const nr_moves =
-        solution_moves >= 0 ? boards.size()-1 : stats_list_solve.size()-1;
+        solution_moves >= 0 ? solution_moves : stats_list_solve.size()-1;
 
     bool const solved = solution_moves >= 0 && !attempt && !terminated;
     bool const failed = solution_moves < 0 && !attempt && !terminated && !heuristics();
@@ -4218,7 +4218,8 @@ void Svg::write(time_t start_time, time_t stop_time,
 
     html_header(nr_moves, target_moves, terminated, solution_moves >= 0);
     parameters(start_time, stop_time);
-    if (solution_moves >= 0)
+    // There are no boards if the backtrack was interrupted
+    if (!boards.empty())
         game(boards);
     if (stats_list_solve.size()) {
         out_ << "    <h3>Solve (" << solve_duration << " seconds)</h3>\n";
@@ -4869,7 +4870,11 @@ void backtrack(Board const& board, uint nr_moves, uint solution_moves,
     Image image{blue, red};
     ArmyPos armyE, armySymmetricE;
     for (uint i=1; i <= solution_moves; ++i) {
-        if (is_terminated()) return;
+        if (is_terminated()) {
+            // Only a part of the boards is filled in
+            boards.clear();
+            return;
+        }
 
         army_set.pop_back();
         ArmySet const& back_armies   = *army_set.back();
