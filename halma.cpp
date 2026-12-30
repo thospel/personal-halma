@@ -3521,25 +3521,30 @@ bool NextEntry::enter_after_spare(SpareMoves const& moves, PosSet const& blue, P
 
     // The spare move only helps if it goes to one of these positions: where the
     // soldier can enter itself, where it is a jumpee for the blue soldier that enters,
-    // or where it is a jumpee that brings red to new positions
+    // or where it is a jumpee that brings red to new positions. For red the positions
+    // it reaches without a jumpee in red1 are also tested on their own: from a new
+    // one of these red can continue over a jumpee in red1, even if red can also get
+    // there by using another jumpee in red1
     PosSet spare_to;
     for (uint i=0; i<moves.nr; ++i)
         spare_to = spare_to | moves.soldiers[i].slides | moves.soldiers[i].jumps;
     PosSet const targets    = extend_two(outside | (spare_to - red_base_), jumpees, land, red2);
-    PosSet const red_beyond = jumps(red_jumps, Jumpees{board_}) - red_jumps;
+    Jumpees const everywhere{board_};
+    PosSet const red_beyond0 = jumps(red_jumps0, everywhere) - red_jumps0;
+    PosSet const red_beyond  = jumps(red_jumps,  everywhere) - red_jumps;
     PosSet const useful =
-        entries | connections(sources, targets) | connections(red_jumps, red_beyond);
+        entries | connections(sources, targets) |
+        connections(red_jumps0, red_beyond0) | connections(red_jumps, red_beyond);
 
     // Whether a soldier can enter after the spare move from from to to
     auto const enter = [&](PosSet const& from, PosSet const& to) {
         PosSet const land  = board_ - ((blue - from) & red_base_);
         PosSet const holes = (red_base_ & land) - to;
-        PosSet const extra = red1 | to;
-        Jumpees const jumpees_extra{extra};
-        PosSet red_jumps = red_jumps0;
-        for (uint i=0; i<2; ++i)
-            red_jumps = reachable(red_jumps | connected(red_jumps, extra, jumpees_extra), jumpees, board_);
-        PosSet const sources = extend_two(holes, Jumpees{occupied | to}, land, red_jumps | red_slides);
+        Jumpees const jumpees_to{occupied | to};
+        PosSet const red_jumps_to = reachable(red_jumps0, jumpees_to, board_);
+        PosSet const red_jumps =
+            reachable(red_jumps_to | connected(red_jumps_to, red1, jumpees1), jumpees_to, board_);
+        PosSet const sources = extend_two(holes, jumpees_to, land, red_jumps | red_slides);
         return !((sources | slides(holes)) & (((blue - from) | to) - red_base_)).empty();
     };
     Jumpees const jumpees_spare{occupied | red1};
