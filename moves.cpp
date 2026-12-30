@@ -257,15 +257,16 @@ Statistics NAME(uint thid,
 
             // The distance between the armies can only lower the number of moves
             // that follows from the distance to the red base (see pre_moves).
-            // So it is not needed, and stays infinite, if even the distance to
-            // the red base is no reason to prune
+            // So Ndistance_army is not needed, and stays infinite, if even the
+            // distance to the red base is no reason to prune
             Nbits Ndistance_army = tables.Ninfinity();
             bool has_distance_army = false;
             auto const calculate_distance_army = [&]() {
                 if (has_distance_army) return;
                 has_distance_army = true;
-                // Also consider blue soldiers on the red base. Red can jump over
-                // them and get closer to the other blue soldiers by more than 1
+                // Include the blue soldiers on the red base. By jumping over them
+                // red can get more than 1 closer to the other blue soldiers in one
+                // move
                 for (auto const b: blue)
                     for (auto const r: red)
                         Ndistance_army |= tables.Ndistance(b, r);
