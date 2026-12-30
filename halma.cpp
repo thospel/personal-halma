@@ -2497,34 +2497,21 @@ void Tables::init() {
             Coord const pos{x, y};
             nr_slide_jumps_red_[pos] = 0;
             if (base_red_[pos]) {
-                deep_red_[pos] = 1;
-                deepness_[pos] = 0;
-                auto targets = jump_targets(pos);
-                for (uint r = 0; r < RULES; ++r, targets.next()) {
-                    auto const target = targets.current();
-                    if (!base_red(target)) {
-                        shallow_red_[pos] = 1;
-                        deep_red_[pos] = 0;
-                        deepness_[pos] = 2;
-                        deep_red_base_[--shallow_red] = pos;
-                        break;
-                    }
-                }
-                if (shallow_red_[pos]) continue;
-
-                targets = slide_targets(pos);
-                for (uint r = 0; r < RULES; ++r, targets.next()) {
-                    auto const target = targets.current();
-                    if (!base_red(target)) {
-                        shallow_red_[pos] = 1;
-                        deep_red_[pos] = 0;
-                        deepness_[pos] = 2;
-                        deep_red_base_[--shallow_red] = pos;
-                        break;
-                    }
+                auto const leaves_base = [this](auto targets) {
+                    for (uint r = 0; r < RULES; ++r, targets.next())
+                        if (!base_red(targets.current())) return true;
+                    return false;
+                };
+                if (leaves_base(jump_targets(pos)) ||
+                    leaves_base(slide_targets(pos))) {
+                    shallow_red_[pos] = 1;
+                    deep_red_base_[--shallow_red] = pos;
+                } else {
+                    deep_red_[pos] = 1;
+                    deepness_[pos] = 0;
+                    deep_red_base_[nr_deep_red_++] = pos;
                 }
 
-                deep_red_base_[nr_deep_red_++] = pos;
             } else {
                 auto const pos_parity = parity(pos);
                 // We are outside the red base
