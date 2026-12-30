@@ -621,20 +621,23 @@ bool BoardSubsetBlue::find(ArmyId red_id) const {
     return std::binary_search(begin(), end(), red_id);
 }
 
-void BoardSubsetBlue::resize() {
-    auto old_size = allocated();
-    ArmyId new_size = old_size*2;
-    remallocate(armies_, old_size, new_size);
+void BoardSubsetBlue::resize(ArmyId new_size) {
+    if (armies_)
+        remallocate(armies_, allocated(), new_size);
+    else
+        mallocate(armies_, new_size);
     allocated_ = new_size;
 }
 
-ArmyId BoardSubsetBlue::make_room() {
+ArmyId BoardSubsetBlue::make_room(ArmyId nr) {
     // Sorting a small list costs more time than the memory is worth
     ArmyId const MIN_SORT = 256;
 
     ArmyId const dropped = size() >= MIN_SORT ? compress() : 0;
     // Keep a quarter of the memory free, so that the list is not full again soon
-    if (size() > allocated() - allocated() / 4) resize();
+    ArmyId new_size = max(allocated(), INITIAL_SIZE);
+    while (size() + nr > new_size - new_size / 4) new_size *= 2;
+    if (new_size != allocated()) resize(new_size);
     return dropped;
 }
 
@@ -872,47 +875,69 @@ size_t BoardSubsetRedBuilder::memory_report(ostream& os, string const& prefix) c
     return sz;
 }
 
-BoardSetBase::BoardSetBase(bool keep, ArmyId size): size_{0}, solution_id_{0}, capacity_{size}, from_{1}, top_{1}, keep_{keep} {
+BoardSetBase::BoardSetBase(bool keep): size_{0}, solution_id_{0}, from_{1}, top_{1}, keep_{keep} {
 }
 
 void BoardSetBase::clear() {
-    from_ = top_ = 1;
+    from_ = 1;
+    top_  = 1;
     size_ = 0;
     solution_id_ = 0;
 }
 
-BoardSetBlue::BoardSetBlue(bool keep, ArmyId size) :
-    BoardSetBase{keep, size} {
-    cmallocate(subsets_, capacity());
-    --subsets_;
-    // cout << "Create BoardSetBlue " << static_cast<void const*>(subsets_) << ": size " << capacity_ << "\n";
+BoardSetBlue::BoardSetBlue(bool keep) :
+    BoardSetBase{keep},
+    subsets_{static_cast<BoardSubsetBlue*>(_reserve(MAX_SUBSETS * sizeof(BoardSubsetBlue)))} {
 }
 
 BoardSetBlue::~BoardSetBlue() {
     for (auto& subset: *this)
         subset.destroy();
-    // cout << "Destroy BoardSetBlue " << static_cast<void const*>(subsets_) << "\n";
-    ++subsets_;
-    demallocate(subsets_, capacity());
+    count_memory(0);
+    _unreserve(subsets_, MAX_SUBSETS * sizeof(BoardSubsetBlue));
 }
 
-void BoardSetBlue::resize() {
-    auto subsets = subsets_ + 1;
-    recmallocate(subsets, capacity(), capacity()*2);
-    capacity_ *= 2;
-    subsets_ = subsets - 1;
-    // logger << "Resize BoardSetBlue " << static_cast<void const *>(old_subsets) << " -> " << static_cast<void const *>(subsets_) << ": " << capacity() << "\n" << flush;
-    if (!keep_ && from_ != 1) throw_logic("Resize of partial BoardSetBase");
-}
-
-void BoardSetBlue::clear(ArmyId size) {
+void BoardSetBlue::clear() {
     for (auto& subset: *this)
         subset.destroy();
+    _discard(subsets_, top_ * sizeof(BoardSubsetBlue));
+    count_memory(0);
     BoardSetBase::clear();
-    ++subsets_;
-    cremallocate(subsets_, capacity(), size);
-    --subsets_;
-    capacity_ = size;
+}
+
+void BoardSetBlue::count_memory(ArmyId subsets) {
+    _use_reserve((static_cast<ssize_t>(subsets) - counted_) * static_cast<ssize_t>(sizeof(BoardSubsetBlue)));
+    counted_ = subsets;
+}
+
+void BoardSetBlue::append(ArmyId blue_id, ArmyId const* values, ArmyId nr) {
+    if (UNLIKELY(blue_id >= MAX_SUBSETS)) throw_logic("Too many blue armies");
+
+    ArmyId top = top_;
+    while (blue_id >= top && !top_.compare_exchange_weak(top, blue_id+1));
+
+    ArmyId dropped;
+    {
+        lock_guard<mutex> lock{locks_[blue_id % NR_LOCKS].exclude};
+        dropped = at(blue_id).append(values, nr);
+    }
+    size_ += static_cast<size_t>(nr) - dropped;
+}
+
+BoardSetBlueBuilder::BoardSetBlueBuilder(BoardSetBlue& boards):
+    boards_{boards},
+    lists_(static_cast<size_t>(ARMY) * Coord::SIZE) {
+}
+
+BoardSetBlueBuilder::~BoardSetBlueBuilder() {
+}
+
+void BoardSetBlueBuilder::flush() {
+    for (List* list: used_) {
+        if (list->size) flush(*list);
+        list->blue_id = 0;
+    }
+    used_.clear();
 }
 
 void BoardSetBlue::compress(atomic<ArmyId>& next) {
@@ -922,13 +947,14 @@ void BoardSetBlue::compress(atomic<ArmyId>& next) {
     while (true) {
         ArmyId i = next.fetch_add(STEP);
         if (i >= top_) break;
-        ArmyId const end = min(top_-i, STEP) + i;
+        ArmyId const end = min<ArmyId>(top_-i, STEP) + i;
         for (; i < end; ++i) dropped += at(i).compress();
     }
     size_ -= dropped;
 }
 
 void BoardSetBlue::post_write() {
+    count_memory(top_);
     atomic<ArmyId> next{from()};
     vector<future<void>> results;
     for (uint i=1; i < nr_threads_; ++i)
@@ -961,7 +987,8 @@ void BoardSetRed::grow(ArmyId size) {
 }
 
 BoardSetRed::BoardSetRed(bool keep, ArmyId size) :
-    BoardSetBase{keep, size} {
+    BoardSetBase{keep},
+    capacity_{size} {
     cmallocate(subsets_, capacity());
     --subsets_;
     // cout << "Create BoardSetRed " << static_cast<void const*>(subsets_) << ": size " << capacity_ << "\n";
@@ -3807,7 +3834,8 @@ void BoardSetBlue::insert(Board const& board, ArmySet& armies_blue, ArmySet& arm
     int symmetry = blue_symmetry * red_symmetry;
 
     pre_write(1);
-    insert(blue_id, red_id, symmetry);
+    ArmyId const red_value = BoardSubsetBase::join(red_id, symmetry < 0);
+    append(blue_id, &red_value, 1);
     post_write();
 }
 
@@ -3864,17 +3892,13 @@ Board BoardSetBlue::random_example(ArmySet const& opponent_armies, ArmySet const
 }
 
 size_t BoardSetBlue::memory_report(ostream& os, string const& prefix) const {
-    size_t sz = 0;
-    os << prefix << " subsets = ";
-    if (subsets_) {
-        os << "BoardSubset[" << capacity() << "] (" << capacity() * sizeof(subsets_[0]) << " bytes)\n";
-        sz += capacity() * sizeof(subsets_[0]);
-        size_t total_subset_size = 0;
-        for (auto& subset: *this)
-            total_subset_size += subset.memory_report();
-        os << prefix << " Total in subsets ArmyId[" << total_subset_size << "] (" << total_subset_size * sizeof(ArmyId) << " bytes)\n";
-        sz += total_subset_size * sizeof(ArmyId);
-    } else os << "nullptr\n";
+    size_t sz = top_ * sizeof(subsets_[0]);
+    os << prefix << " subsets = BoardSubset[" << top_ << "] (" << sz << " bytes)\n";
+    size_t total_subset_size = 0;
+    for (auto& subset: *this)
+        total_subset_size += subset.memory_report();
+    os << prefix << " Total in subsets ArmyId[" << total_subset_size << "] (" << total_subset_size * sizeof(ArmyId) << " bytes)\n";
+    sz += total_subset_size * sizeof(ArmyId);
 
     os << prefix << "BoardSetBlue total memory = " << sz << " bytes\n";
     return sz;
@@ -5306,7 +5330,7 @@ void backtrack(Board const& board, uint nr_moves, uint solution_moves,
 
         bool blue_to_move = i & 1;
         if (blue_to_move)
-            boards_blue.clear(1);
+            boards_blue.clear();
         else
             boards_red.clear(1);
 

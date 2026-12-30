@@ -226,6 +226,10 @@ inline bool use_mmap(size_t size) {
 void _madv_free(void* ptr, size_t length);
 void* _fd_mmap(Fd fd, size_t length);
 void _fd_munmap(void *ptr, size_t length);
+void* _reserve(size_t length) RETURNS_NONNULL WARN_UNUSED;
+void _unreserve(void* ptr, size_t length);
+void _discard(void* ptr, size_t length);
+void _use_reserve(ssize_t length);
 void _mlock(void* ptr, size_t length);
 void _munlock(void* ptr, size_t length);
 void* _mallocate(size_t new_size) MALLOC ALLOC_SIZE(1) RETURNS_NONNULL WARN_UNUSED;
