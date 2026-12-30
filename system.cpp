@@ -52,6 +52,16 @@ std::string HOSTNAME;
 std::string CPUS;
 std::string const VCS_COMMIT{STRINGIFY(COMMIT)};
 std::string const VCS_COMMIT_TIME{STRINGIFY(COMMIT_TIME)};
+// Clang also defines __GNUC__, so it must be checked first
+std::string const COMPILER{
+#if defined(__clang__)
+    "Clang " STRINGIFY(__clang_major__) "." STRINGIFY(__clang_minor__) "." STRINGIFY(__clang_patchlevel__)
+#elif defined(__GNUC__)
+    "GCC " STRINGIFY(__GNUC__) "." STRINGIFY(__GNUC_MINOR__) "." STRINGIFY(__GNUC_PATCHLEVEL__)
+#else
+    "Unknown"
+#endif
+};
 
 size_t PAGE_SIZE;
 size_t PAGE_SIZE1;
