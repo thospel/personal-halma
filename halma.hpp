@@ -338,7 +338,10 @@ class Coord {
     inline Coord(uint x, uint y): pos_{static_cast<value_type>(y*MAX_X+x)} {}
     inline Coord( int x,  int y): pos_{static_cast<value_type>(y*MAX_X+x)} {}
     // Mirror over NW-SE diagonal
+    // Only a square board maps to itself. On other boards the mirror image is
+    // not used: every position is its own symmetric position
     inline Coord symmetric() const PURE {
+        if (X != Y) return *this;
         // This will compile to a rol instruction on x86
         return Coord(pos_ << 4 | pos_ >> 4);
     }
