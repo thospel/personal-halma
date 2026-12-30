@@ -41,6 +41,8 @@ thread_local ssize_t mmapped_   = 0;
 thread_local ssize_t mmaps_     = 0;
 thread_local ssize_t mlocked_   = 0;
 thread_local ssize_t mlocks_    = 0;
+// Reserved addresses that are not in use
+std::atomic<ssize_t> unused_reserve_;
 std::atomic<ssize_t> total_allocated_;
 std::atomic<ssize_t> total_mmapped_;
 std::atomic<ssize_t> total_mmaps_;
@@ -92,6 +94,7 @@ size_t get_memory(bool set_base_mem) {
     statm.open("/proc/self/statm");
     statm >> dummy >> dummy >> dummy >> dummy >> dummy >> mem;
     mem *= PAGE_SIZE;
+    mem -= unused_reserve_;
     if (set_base_mem) {
         base_mem = mem;
         // std::cout << "Base mem=" << mem / 1000000 << " MB\n";
@@ -465,6 +468,39 @@ void* _mremap(void* old_ptr, size_t old_length, size_t new_length, int flags) {
             mlocked_ += new_length - old_length;
     }
     return new_ptr;
+}
+
+// Reserve addresses. The system provides zeroed memory for a page when it is first
+// used, so the unused part of the range costs nothing
+void* _reserve(size_t length) {
+    void* ptr = mmap(nullptr,
+                     PAGE_ROUND(length),
+                     PROT_READ | PROT_WRITE,
+                     MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+    if (ptr == MAP_FAILED)
+        throw_errno("Could not reserve " + std::to_string(length) + " bytes");
+    unused_reserve_ += length;
+    return ptr;
+}
+
+void _unreserve(void* ptr, size_t length) {
+    if (munmap(ptr, PAGE_ROUND(length)))
+        throw_errno("Could not unreserve " + std::to_string(length) + " bytes");
+    unused_reserve_ -= length;
+}
+
+// Give the memory back to the system but keep the addresses. The range is zero
+// when it is used again
+void _discard(void* ptr, size_t length) {
+    if (madvise(ptr, PAGE_ROUND(length), MADV_DONTNEED))
+        throw_errno("Could not discard " + std::to_string(length) + " bytes");
+}
+
+// The part of a reserved range that is in use grew by length bytes, or shrunk if
+// length is negative. Only used for the memory statistics
+void _use_reserve(ssize_t length) {
+    mmapped_        += length;
+    unused_reserve_ -= length;
 }
 
 void* _mallocate(size_t new_size) {

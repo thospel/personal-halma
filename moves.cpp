@@ -80,9 +80,11 @@ Statistics NAME(uint thid,
 
     Statistics stats;
     Image image_normal, image_symmetric;
-#if !BLUE_TO_MOVE
+#if BLUE_TO_MOVE
+    BoardSetBlueBuilder builder{boards_to};
+#else  // BLUE_TO_MOVE
     BoardSubsetRedBuilder& subset_to = boards_to.builder();
-#endif // !BLUE_TO_MOVE
+#endif // BLUE_TO_MOVE
     while (true) {
 #if BLUE_TO_MOVE
         BoardSubsetRedRef subset_from{boards_from};
@@ -948,7 +950,27 @@ Statistics NAME(uint thid,
                     }
 #if BLUE_TO_MOVE
                   SOLUTION:
-#endif // BLUE_TO_MOVE
+                    // If blue is the mirror image of bZ, the mirrored move by bZ leads
+                    // to the same army
+                    auto& list = builder.list(symmetry ? mapper.map(soldier) : a,
+                                              symmetry ? val.symmetric() : val);
+                    if (list.blue_id == 0) {
+                        armyE.store(val);
+                        if (CHECK) armyE.check(__FILE__, __LINE__);
+                        armyESymmetric.store(val.symmetric());
+                        if (CHECK) armyESymmetric.check(__FILE__, __LINE__);
+                        int const army_symmetry = cmp(armyE, armyESymmetric);
+                        ArmyId const moved_id = moved_armies.insert(army_symmetry >= 0 ? armyE : armyESymmetric, stats);
+                        if (CHECK && UNLIKELY(moved_id == 0))
+                            throw_logic("Army Insert returns 0", __FILE__, __LINE__);
+                        builder.start(list, moved_id, symmetry ? -army_symmetry : army_symmetry);
+                    }
+                    // The opponent is red and after this it is red's move
+                    builder.insert(list, red_id, (symmetry ? -list.symmetry : list.symmetry) * red_symmetry);
+                    if (edge_c) stats.edge();
+                    if (VERBOSE)
+                        logger << "   Inserted Blue id " << list.blue_id << "\n" << image.str(soldier, val, BLUE) << flush;
+#else  // BLUE_TO_MOVE
                     armyE.store(val);
                     // logger << "   Final Set pos " << pos << armyE[pos] << "\n";
                     // logger << armyE << "----------------\n";
@@ -959,7 +981,7 @@ Statistics NAME(uint thid,
                     int result_symmetry = cmp(armyE, armyESymmetric);
                     ArmyPos const& armyE1 = result_symmetry >= 0 ? armyE : armyESymmetric;
                     auto hash = armyE1.hash();
-                    if (!BLUE_TO_MOVE && hash < use_cut) {
+                    if (hash < use_cut) {
                         if (VERBOSE) {
                             logger << "   Move " << soldier << " to " << val << "\n";
                             logger << "   Cut " << hex << hash << dec << "\n";
@@ -970,16 +992,6 @@ Statistics NAME(uint thid,
                     auto moved_id = moved_armies.insert(armyE1, hash, stats);
                     if (CHECK && UNLIKELY(moved_id == 0))
                         throw_logic("Army Insert returns 0", __FILE__, __LINE__);
-#if BLUE_TO_MOVE
-                    // The opponent is red and after this it is red's move
-                    result_symmetry *= red_symmetry;
-                    boards_to.insert(moved_id, red_id, result_symmetry);
-                    if (edge_c) stats.edge();
-                    if (VERBOSE) {
-                        // logger << "   symmetry=" << result_symmetry << "\n   armyE:\n" << armyE << "   armyESymmetric:\n" << armyESymmetric;
-                        logger << "   Inserted Blue id " << moved_id << "\n" << image.str(soldier, val, BLUE) << flush;
-                    }
-#else  // BLUE_TO_MOVE
                     // The opponent is blue and after this it is blue's move
                     result_symmetry *= blue_symmetry;
                     subset_to.insert(moved_id, result_symmetry);
@@ -993,11 +1005,13 @@ Statistics NAME(uint thid,
             if (CHECK) image.check(__FILE__, __LINE__);
             END_GUARD;
         }
-#if !BLUE_TO_MOVE
+#if BLUE_TO_MOVE
+        builder.flush();
+#else  // BLUE_TO_MOVE
         if (edge_count_from) stats.edge(subset_to.size());
         stats.subset_size(subset_to.size());
         boards_to.insert(blue_id, subset_to, stats);
-#endif // !BLUE_TO_MOVE
+#endif // BLUE_TO_MOVE
         END_GUARD;
         END_GUARD;
     }
