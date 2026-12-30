@@ -3029,12 +3029,14 @@ class Reasons {
     // nr_positions positions. Returns true if it is time to look for a reason
     bool failed(PosSet const& red, uint64_t nr_positions);
     void add(Reason const& reason);
-    // Pay for the search of a reason
+    // Subtract the price of a search for a reason that looked at nr_positions
+    // positions
     void pay(uint nr_positions) { credit_ -= static_cast<int64_t>(PRICE) * nr_positions; }
 
     // Reasons that already hold before red moves
     struct Holding {
-        // For any red move from from to to that is worth trying from is in here
+        // Returns which of the positions in from are worth trying as the start of a
+        // red move to position to
         inline PosSet sources(PosSet from, Coord to) const {
             for (uint i=0; i<nr; ++i)
                 if (!reasons[i].absent.get(to)) from = from & reasons[i].present;
@@ -3063,6 +3065,8 @@ class Reasons {
     void to_front(uint i);
 
     PosSet blue_;
+    // Work done for this blue army minus the price of all searches for a reason.
+    // There is no new search while this is negative
     int64_t credit_;
     uint seen_, size_;
     // How often a red soldier was seen on each position
@@ -3119,9 +3123,10 @@ class ReasonCache {
 // If a test returns false the game cannot be won in time. If it returns true
 // nothing is known.
 class NextEntry {
-    // Number of moves to look ahead after the next one
-    // After a blue move only do the first tests. Trying the moves costs more than
-    // it gains, because the next move does it anyway for every red move
+    // Number of moves to look ahead after the next one: DEPTH_RED if red makes the
+    // next move, DEPTH_BLUE if blue does. After a blue move it does not pay to look
+    // further than the next red move, because blue_to_move() looks further ahead
+    // for each red move that is made
     static int const DEPTH_RED  = 0;
     static int const DEPTH_BLUE = 4;
   public:
@@ -3153,7 +3158,7 @@ class NextEntry {
     // Blue is to move after a red soldier moved from position from to position to
     NOINLINE bool blue_to_move(Source const& source, Coord from, Coord to) const HOT;
   private:
-    // Each thread remembers 2^CACHE_BITS results, 40 bytes each
+    // Each thread remembers 2^CACHE_BITS results of blue_to_move(), 40 bytes each
     static uint const CACHE_BITS = 18;
 
     // Maximum number of moves to look ahead when searching for a reason. More moves
