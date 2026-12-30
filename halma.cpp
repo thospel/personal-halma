@@ -4206,7 +4206,11 @@ void Svg::write(time_t start_time, time_t stop_time,
                 int solution_moves, BoardList const& boards,
                 StatisticsList const& stats_list_solve, Sec::rep solve_duration,
                 StatisticsList const& stats_list_backtrack, Sec::rep backtrack_duration) {
-    bool terminated = is_terminated();
+    // Option -Q stops the search while there are still boards left. Then nothing
+    // is known about the existence of a solution
+    bool const stopped = solution_moves < 0 && !is_terminated() &&
+        stats_list_solve.back().boardset_size() > 0;
+    bool terminated = is_terminated() || stopped;
     int target_moves = stats_list_solve.size() ? stats_list_solve[0].available_moves() : solution_moves;
     uint const nr_moves =
         solution_moves >= 0 ? boards.size()-1 : stats_list_solve.size()-1;
@@ -4216,7 +4220,8 @@ void Svg::write(time_t start_time, time_t stop_time,
     directory_ = solved ? "solutions" : failed ? "failures" : "attempts";
     name_ = "halma-X" + to_string(X) + "Y" + to_string(Y) + "Army" + to_string(ARMY) + "Rule" + to_string(RULES) + "_" + to_string(solved ? nr_moves : target_moves);
 
-    html_header(nr_moves, target_moves, terminated, solution_moves >= 0);
+    // The last move is only complete if the search was not interrupted during it
+    html_header(nr_moves + stopped, target_moves, terminated, solution_moves >= 0);
     parameters(start_time, stop_time);
     if (solution_moves >= 0)
         game(boards);
@@ -5172,6 +5177,8 @@ void my_main(int UNUSED argc, char const* const* argv) {
     } else
         solution_moves =
             solve(start_board, nr_moves, red_army, stats_list_solve, solve_duration);
+    // No report if option -Q stopped the search before the first move
+    if (solution_moves < 0 && stats_list_solve.empty()) return;
     if (solution_moves >= 0)
         backtrack(start_board, nr_moves, solution_moves, red_army,
                   stats_list_backtrack, backtrack_duration, boards);
