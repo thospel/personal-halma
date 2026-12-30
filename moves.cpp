@@ -765,6 +765,7 @@ Statistics NAME(uint thid,
                                 (non_blue_count[0][2]&&!non_blue_count[1][2]) ||
                                 (non_blue_count[0][3]&&!non_blue_count[1][3])) {
                                 ++non_blue_count[tables.deepness(sval)][sval.parity()];
+                                --non_blue_count[tables.deepness(ssoldier)][ssoldier.parity()];
                                 if (VERBOSE) {
                                     logger << "   Move " << soldier << " to " << val << "\n";
                                     logger << "   Prune deep red\n";
