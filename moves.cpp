@@ -662,7 +662,8 @@ Statistics NAME(uint thid,
                                 // soldier leave in such a way that blue is able
                                 // to fill the hole?
                                 // logger << "Full:\n" << image.str(soldier, val, BLUE);
-                                // Together the blue soldiers can reach any position
+                                // Room for the whole board, since the blue soldiers
+                                // together can reach any position
                                 array<Coord, MAX_POSITIONS> reachable;
                                 uint nr_reachable = 0;
                                 for (uint i=0; i<a; ++i) {
