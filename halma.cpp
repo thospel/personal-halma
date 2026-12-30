@@ -4900,7 +4900,7 @@ void backtrack(Board const& board, uint nr_moves, uint solution_moves,
             auto const soldier = army[a];
             armyE         .copy(army         , a);
             armySymmetricE.copy(armySymmetric, mapper.map(soldier));
-            array<Coord, MAX_X*MAX_Y/4+1> reachable;
+            array<Coord, MAX_TARGETS> reachable;
 
             // Jumps
             reachable[0] = soldier;
