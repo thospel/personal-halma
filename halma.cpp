@@ -3420,18 +3420,53 @@ void NextEntry::find_spare_moves(PosSet const& blue, SpareMoves& moves) const {
 }
 
 template<class Test>
-bool NextEntry::any_spare_move(PosSet const& blue, PosSet const& empty, Jumpees const& jumpees, Test test) const {
+bool NextEntry::any_spare_move(PosSet const& blue, PosSet const& empty, Jumpees const& jumpees, UsefulSpare const& useful, Test test) const {
     SpareMoves const& moves = spare_moves();
-    if (moves.pass && test(blue)) return true;
+    if (moves.pass && useful.pass && test(blue)) return true;
     for (uint i=0; i<moves.nr; ++i) {
         auto const& soldier = moves.soldiers[i];
         PosSet to = soldier.slides & empty;
         if (!soldier.jumps.empty())
             to = to | (soldier.jumps & reachable(soldier.from, jumpees, empty));
+        if ((soldier.from & red_base_).empty()) to = to & useful.to;
         PosSet const blue_left = blue - soldier.from;
         if (to.any_of([&](Coord pos) { return test(blue_left | PosSet{pos}); })) return true;
     }
     return false;
+}
+
+NextEntry::UsefulSpare NextEntry::useful_spare(PosSet const& blue, PosSet const& red, Jumpees const& jumpees) const {
+    // Red soldiers never block anything here, and blue soldiers only on the red base
+    PosSet const outside = blue - red_base_;
+    PosSet const holes   = red_base_ - blue;
+    PosSet const land    = board_ - (blue & red_base_);
+
+    // Where red can go with the next move if the spare move does not help
+    PosSet const red_jumps = reachable(red, jumpees, board_);
+    PosSet const red_to    = red_jumps | slides(red);
+    Jumpees const jumpees_red{red_to};
+    // Everything that can be reached from start by jumps over the soldiers and at
+    // most one position in red_to
+    auto const extend_one = [&](PosSet const& start) {
+        PosSet const set = reachable(start, jumpees, land);
+        return reachable(set | (connected(set, red_to, jumpees_red) & land), jumpees, land);
+    };
+
+    // The positions from which a blue soldier can enter after the red move
+    PosSet const sources = extend_one(holes);
+    PosSet const entries = sources | slides(holes);
+    if (!(entries & outside).empty()) return {board_, true};
+
+    // The spare move must go to one of these positions: where the soldier can enter
+    // itself, where it is a jumpee for the blue soldier that enters, or where it is a
+    // jumpee that brings red to new positions
+    SpareMoves const& moves = spare_moves();
+    PosSet spare_to;
+    for (uint i=0; i<moves.nr; ++i)
+        spare_to = spare_to | moves.soldiers[i].slides | moves.soldiers[i].jumps;
+    PosSet const targets    = extend_one(outside | (spare_to - red_base_));
+    PosSet const red_beyond = jumps(red_jumps, Jumpees{board_}) - red_jumps;
+    return {entries | connections(sources, targets) | connections(red_jumps, red_beyond), false};
 }
 
 bool NextEntry::can_enter(PosSet const& outside, PosSet const& holes, PosSet const& empty, Jumpees const& jumpees) const {
@@ -3452,7 +3487,7 @@ bool NextEntry::spare_possible(Work& work, PosSet const& blue, PosSet const& red
     if (can_enter(blue - red_base_, red_base_ & empty, empty, jumpees)) return true;
 
     Lines const lines_red = red.lines();
-    return any_spare_move(blue, empty, jumpees, [&](PosSet const& moved) {
+    return any_spare_move(blue, empty, jumpees, useful_spare(blue, red, jumpees), [&](PosSet const& moved) {
         Goal const next = goal(moved - red_base_, lines_red | moved.lines(), board_ - moved - red);
         return red_possible(work, moved, red, next, nr, red_on_base, depth);
     });
@@ -3468,7 +3503,7 @@ bool NextEntry::spare_possible(PosSet const& blue, RedArmies const& red, uint nr
     if (can_enter(blue - red_base_, red_base_ & empty, empty, jumpees)) return true;
 
     Lines const lines_red = red.possible.lines();
-    return any_spare_move(blue, empty, jumpees, [&](PosSet const& moved) {
+    return any_spare_move(blue, empty, jumpees, UsefulSpare{board_, true}, [&](PosSet const& moved) {
         Goal const next = goal(moved - red_base_, lines_red | moved.lines(), board_ - moved - red.sure);
         // The blue soldier can only go there if there is no red soldier
         return red_possible(moved, RedArmies{red.sure, red.possible - moved}, next, nr, depth, budget);
