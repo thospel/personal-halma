@@ -458,7 +458,11 @@ Statistics NAME(uint thid,
                         while (i < nr_reachable) {
                             auto const val = reachable[i];
                             // Maybe allow jumping to the red edge too ?
-                            if (val.base_red()) ++i;
+                            // A chain of jumps back to its start leaves the
+                            // board unchanged. Only pass and closed_loop
+                            // decide whether that is allowed
+                            if (val.base_red() ||
+                                (val == soldier && !(BLUE_TO_MOVE && blue_jump_only))) ++i;
                             else {
                                 reachable[i] = reachable[--nr_reachable];
                                 if (VERBOSE) {
@@ -468,7 +472,8 @@ Statistics NAME(uint thid,
                                 }
                             }
                         }
-                    } else if (a==0 && pass)
+                    }
+                    if (a==0 && pass && !(BLUE_TO_MOVE && blue_jump_only))
                         reachable[nr_reachable++] = soldier;
                 }
 
@@ -512,7 +517,11 @@ Statistics NAME(uint thid,
                     auto const val = reachable[i];
 #if !BLUE_TO_MOVE
                     // These tests are cheap, so do them before all others
-                    if (unidirectional_red && val.progress() >= soldier.progress() && val.progress() != 0) {
+                    // Red can move freely inside the blue base (progress0 is 0 there).
+                    // Only pass and closed_loop decide whether a turn may leave the
+                    // board unchanged
+                    if (unidirectional_red && val.progress() >= soldier.progress() &&
+                        val.progress0() != 0 && val != soldier) {
                         if (VERBOSE) {
                             logger << "   Move " << soldier << " to " << val << "\n";
                             logger << "   Prune RED makes no progress\n";

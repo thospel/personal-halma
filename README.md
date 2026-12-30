@@ -313,7 +313,7 @@ it can find games, but cannot prove that there are none.
 |---|---|
 | `-s` | Blue may only slide if the piece starts in the blue base or ends in the red base. |
 | `-j` | Blue may only jump if the piece starts in the blue base or ends in the red base. |
-| `-u` | Red may only move forward, towards the blue corner. |
+| `-u` | Red may only move forward, towards the blue corner. Red may move freely inside the blue base. |
 | `-z` | A red piece that has reached the blue base may not leave it. |
 | `-Z` | A blue piece that has reached the red base may not leave it. |
 | `-b n` | Keep the red army balanced; see below. A smaller `n` is stricter, and 0 is the strictest. |
@@ -321,6 +321,9 @@ it can find games, but cannot prove that there are none.
 | `-c n` | Discard an arbitrary part of the red arrangements after each move: a fraction of about n / 2<sup>32</sup>. For example, `-c 0x80000000` discards half of them. |
 | `-P` | Players may not pass. |
 | `-C` | Like `-P`, and a chain of jumps may not end where it started. |
+
+Only `-P` and `-C` restrict turns that leave the board unchanged. The other options
+always allow a pass.
 
 About `-b`: a jump always moves a piece by two squares, so it never changes
 whether the piece is in an odd or even column, or in an odd or even row. This
