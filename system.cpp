@@ -478,7 +478,7 @@ void* _reserve(size_t length) {
                      PROT_READ | PROT_WRITE,
                      MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
     if (ptr == MAP_FAILED)
-        throw_errno("Could not reserve " + std::to_string(length) + " bytes");
+        throw_errno("Could not reserve " + std::to_string(length) + " bytes of addresses");
     unused_reserve_ += length;
     return ptr;
 }
@@ -793,6 +793,10 @@ void init_system() {
     tmp = read_value("/proc/sys/vm/max_map_count");
     if (tmp < 65536)
         std::cerr << "Warning: Maximum number of mmapped areas is " << tmp << ". This may be too low for large problems. If you run out of mmaps either increase the value in /proc/sys/vm/max_map_count or recompile with a larger value for MMAP_THRESHOLD (currently " << MMAP_THRESHOLD << ")\n" << std::flush;
+
+    // The program reserves much more addresses than it uses
+    if (read_value("/proc/sys/vm/overcommit_memory") == 2)
+        std::cerr << "Warning: /proc/sys/vm/overcommit_memory is 2, so the kernel also counts reserved addresses that are not in use as memory and may refuse to reserve them. If that happens set /proc/sys/vm/overcommit_memory to 0 or increase the value in /proc/sys/vm/overcommit_ratio\n" << std::flush;
 
     cpu_set_t cs;
     if (sched_getaffinity(0, sizeof(cs), &cs))
