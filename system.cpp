@@ -323,7 +323,7 @@ long read_value(char const* filename) {
     FILE* fp = fopen(filename, "r");
     if (!fp) throw_errno("Could not open '" + std::string{filename} + "'");
     long value;
-    if (!fscanf(fp, "%ld", &value)) {
+    if (fscanf(fp, "%ld", &value) != 1) {
         fclose(fp);
         throw_logic("Could not read value from '" + std::string{filename} + "'");
     }
