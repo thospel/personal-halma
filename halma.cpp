@@ -3246,21 +3246,17 @@ void NextEntry::extend(Reasons const& reasons, RedArmies& red, Coord const* begi
 void NextEntry::failed(Reasons& reasons, PosSet const& red, uint nr, uint64_t nr_positions) const {
     if (!reasons.failed(red, nr_positions)) return;
 
-    uint nr_searched = 0;
-    for (int depth = 0; depth <= DEPTH_REASON; depth += 2) {
-        RedArmies armies{red, red};
-        uint budget = REASON_POSITIONS;
-        bool const possible = blue_possible(reasons, armies, nr, depth, budget);
-        nr_searched += REASON_POSITIONS - budget;
-        if (possible) continue;
-
+    RedArmies armies{red, red};
+    uint budget = REASON_POSITIONS;
+    bool const possible = blue_possible(reasons, armies, nr, DEPTH_REASON, budget);
+    uint nr_searched = REASON_POSITIONS - budget;
+    if (!possible) {
         Reasons::Order positions;
         uint const nr_order = reasons.order(positions);
         uint const STEP = 32;
         for (uint i=0; i<nr_order; i += STEP)
-            extend(reasons, armies, &positions[i], &positions[0] + min(i+STEP, nr_order), nr, depth, nr_searched);
+            extend(reasons, armies, &positions[i], &positions[0] + min(i+STEP, nr_order), nr, DEPTH_REASON, nr_searched);
         reasons.add(Reason{board_ - reasons.blue() - armies.possible, armies.sure});
-        break;
     }
     reasons.pay(nr_searched);
 }
