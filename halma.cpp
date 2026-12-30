@@ -704,7 +704,8 @@ void BoardSubsetBlue::print(ostream& os) const {
 ArmyId BoardSubsetRed::example(BoardSubsetRedBuilder const& builder, ArmyId& symmetry) const {
     if (empty()) throw_logic("No red value in BoardSubsetRed");
 
-    ArmyId red_value = builder.read1(reinterpret_cast<size_t>(armies_));
+    ArmyId red_value;
+    builder.read(reinterpret_cast<size_t>(armies_), &red_value, 1);
 
     ArmyId red_id;
     symmetry = split(red_value, red_id);
@@ -722,7 +723,8 @@ ArmyId BoardSubsetRed::example(ArmyId& symmetry) const {
 ArmyId BoardSubsetRed::random_example(BoardSubsetRedBuilder const& builder, ArmyId& symmetry) const {
     if (empty()) throw_logic("No red value in BoardSubsetRed");
 
-    ArmyId red_value = builder.read1(reinterpret_cast<size_t>(armies_) + random(size()));
+    ArmyId red_value;
+    builder.read(reinterpret_cast<size_t>(armies_) + random(size()), &red_value, 1);
 
     ArmyId red_id;
     symmetry = split(red_value, red_id);
@@ -833,12 +835,9 @@ void BoardSubsetRedBuilder::flush() {
     armies_end_ = nullptr;
 }
 
-ArmyId BoardSubsetRedBuilder::read1(ArmyId pos) const {
+void BoardSubsetRedBuilder::read(size_t pos, ArmyId* values, size_t nr) const {
     if (!offset_) throw_logic("Lookup in empty mmap");
-    size_t offset = pos * sizeof(ArmyId);
-    ArmyId result;
-    Read(fd_, &result, offset, sizeof(result), filename_);
-    return result;
+    Read(fd_, values, pos * sizeof(ArmyId), nr * sizeof(ArmyId), filename_);
 }
 
 void BoardSubsetRedBuilder::mmap() {
@@ -3613,6 +3612,17 @@ Board BoardSetRed::random_example(ArmySet const& opponent_armies, ArmySet const&
     }
 }
 
+vector<ArmyId> BoardSetRed::largest() const {
+    if (empty()) return {};
+    auto const& subset = *max_element(begin(), end(), [](auto const& left, auto const& right) {
+        return left.size() < right.size();
+    });
+    if (!red_file) return {subset.begin(), subset.end()};
+    vector<ArmyId> values(subset.size());
+    builders_[subset.thread_id()]->read(reinterpret_cast<size_t>(subset.begin()), values.data(), values.size());
+    return values;
+}
+
 size_t BoardSetRed::memory_report(ostream& os, string const& prefix) const {
     size_t sz = 0;
     os << prefix << "subsets = ";
@@ -4586,11 +4596,8 @@ int solve(Board const& board, int nr_moves, Army& red_army,
         moved_armies.drop_hash();
 
         if (sample_subset_red && !blue_to_move) {
-            auto const& boards = boards_red;
-            for (auto const& subset_red: boards) {
-                if (subset_red.size() > largest_red.size())
-                    largest_red.assign(subset_red.begin(), subset_red.end());
-            }
+            auto largest = boards_red.largest();
+            if (largest.size() > largest_red.size()) largest_red = move(largest);
         }
 
         // if (verbose) cout << moved_armies << boards_to;
