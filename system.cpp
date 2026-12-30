@@ -75,7 +75,7 @@ struct separator: std::numpunct<char> {
         { return "\003"; } // groups of 3
 };
 
-std::locale my_locale{std::locale{""}, new separator()};
+std::locale my_locale{std::locale::classic(), new separator()};
 
 void imbue(std::ostream& os) {
     os << std::fixed << std::setprecision(3);

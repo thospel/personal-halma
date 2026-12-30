@@ -337,7 +337,7 @@ tightens towards the end.
 | `-A` | File the report under `solutions/` or `failures/`; see [Reports](#reports). |
 | `-I` | Schedule the program as a normal interactive process instead of a background (batch) job. |
 | `-M` | Do not lock memory. By default the program tries to keep important data from being swapped out. |
-| `-L` | Do not use the language and number format settings of your system. |
+| `-L` | Write large numbers without commas, for example 31704 instead of 31,704. |
 
 ### Extra output
 
