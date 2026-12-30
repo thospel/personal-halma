@@ -3227,6 +3227,16 @@ class NextEntry {
     //   blue:     positions a blue soldier cannot use
     bool allow_entry(Goal& goal, PosSet const& outside, PosSet const& blue, Jumpees const& jumpees) const;
 
+    // Test if red can still provide the jumpees in time. Every remaining blue move
+    // must take a blue soldier from outside the red base onto it, and each red move
+    // adds at most one jumpee. So a blue soldier that enters after m red moves can
+    // jump over at most m positions that are neither occupied yet nor on the red
+    // base. Returns false if too few soldiers can enter early enough.
+    //   red:       all positions where a red soldier may be
+    //   nr:        number of blue soldiers outside the red base
+    //   red_moves: number of red moves before the next blue move (0 or 1)
+    bool jumpees_in_time(PosSet const& blue, PosSet const& red, uint nr, uint red_moves) const;
+
     // Test if the game can still be won in time when red or blue is to move.
     //   nr:          number of blue soldiers outside the red base
     //   red_on_base: number of red soldiers on the red base
