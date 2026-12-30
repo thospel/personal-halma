@@ -3580,19 +3580,65 @@ void ArmyFilter::init(SumHash const& sum_hash, Coord const* armies, size_t nr_ar
     table_.assign(size, 0);
     size_t const mask = size-1;
 
-    auto const add = [&](Coord const* army) {
-        uint64_t const hash = sum_hash(army);
+    for (size_t a=0; a<nr_armies; ++a) {
+        uint64_t const hash = sum_hash(&armies[a * ARMY]);
         size_t i = hash & mask;
         while (table_[i] && table_[i] != key(hash)) i = (i+1) & mask;
         table_[i] = key(hash);
-    };
-    array<Coord, MAX_ARMY> mirrored;
-    for (size_t i=0; i<nr_armies; ++i) {
-        Coord const* army = &armies[i * ARMY];
-        add(army);
-        mirror(army, mirrored.data());
-        add(mirrored.data());
     }
+}
+
+// The armies the other color can have during a move
+class UsefulArmies::Opponents {
+  public:
+    explicit Opponents(Armies const& armies);
+    // Can one of the soldiers of army move between two positions while the other
+    // color has at least one of the armies ?
+    // A move that does not change parity must consist of jumps, any other move must
+    // be a slide.
+    // Only tries the first MAX_TRIES armies. If there are more and none of the tried
+    // armies allows the move, the answer is yes. That can keep useless armies, but
+    // never loses a useful one
+    bool allow(PosSet const& army, Coord from, Coord to) const;
+  private:
+    // Bounds the time per move
+    static size_t constexpr MAX_TRIES = 1024;
+
+    PosSet board_;
+    // All positions that are occupied in at least one of the armies
+    PosSet any_;
+    vector<PosSet> armies_;
+};
+
+UsefulArmies::Opponents::Opponents(Armies const& armies) {
+    for (uint y=0; y<Y; ++y)
+        for (uint x=0; x<X; ++x) board_.set(Coord{x, y});
+    armies_.resize(armies.size() / ARMY);
+    for (size_t i=0; i<armies.size(); ++i) armies_[i / ARMY].set(armies[i]);
+    for (auto const& army: armies_) any_ = any_ | army;
+}
+
+bool UsefulArmies::Opponents::allow(PosSet const& army, Coord from, Coord to) const {
+    // A pass, or jumps that end where they started
+    if (from == to) return true;
+
+    PosSet const start{from};
+    PosSet const others = army - start;
+    bool const slide = from.parity() != to.parity();
+    // Most impossible jumps are also impossible with all opponents together
+    if (!slide && !Jumpees{others | any_}.reachable(start, board_ - others).get(to))
+        return false;
+
+    PosSet const needed = army | PosSet{to};
+    size_t const nr_tries = min(armies_.size(), MAX_TRIES);
+    for (size_t i=0; i<nr_tries; ++i) {
+        PosSet const& opponent = armies_[i];
+        if (!(opponent & needed).empty()) continue;
+        if (slide) return true;
+        PosSet const occupied = others | opponent;
+        if (Jumpees{occupied}.reachable(start, board_ - occupied).get(to)) return true;
+    }
+    return nr_tries < armies_.size();
 }
 
 // All ways to take one soldier from a list of armies. What is left of the army
@@ -3615,7 +3661,7 @@ class UsefulArmies::Remainders {
     void fill(uint part);
     // Is there an army that a move by one soldier of the given army leads to ?
     // Only looks at remainders in the current part
-    bool reachable(Coord const* army, Moves const& moves) const;
+    bool reachable(Coord const* army, Moves const& moves, Opponents const& opponents) const;
   private:
     static size_t const MIN_SIZE = 1024;
     static size_t const PART_SIZE = 1 << 20;
@@ -3662,7 +3708,9 @@ void UsefulArmies::Remainders::fill(uint part) {
     }
 }
 
-bool UsefulArmies::Remainders::reachable(Coord const* army, Moves const& moves) const {
+bool UsefulArmies::Remainders::reachable(Coord const* army, Moves const& moves, Opponents const& opponents) const {
+    PosSet positions;
+    for (uint a=0; a<ARMY; ++a) positions.set(army[a]);
     uint64_t const hash_army = sum_hash_(army);
     for (uint a=0; a<ARMY; ++a) {
         uint64_t const hash = hash_army - sum_hash_(army[a]);
@@ -3671,7 +3719,8 @@ bool UsefulArmies::Remainders::reachable(Coord const* army, Moves const& moves) 
         for (size_t p = place(hash); table_[p]; p = (p+1) & mask_) {
             if ((table_[p] ^ hash) >> POS_BITS) continue;
             uint const pos = table_[p] & ((1 << POS_BITS) - 1);
-            if (targets[Coord{pos % MAX_X, pos / MAX_X}]) return true;
+            Coord const to{pos % MAX_X, pos / MAX_X};
+            if (targets[to] && opponents.allow(positions, army[a], to)) return true;
         }
     }
     return false;
@@ -3721,17 +3770,27 @@ void UsefulArmies::init_moves(Moves& moves, bool blue) {
         }
 }
 
-void UsefulArmies::keep_sources(Armies& armies, Armies const& targets, Moves const& moves) const {
+void UsefulArmies::keep_sources(Armies& armies, Armies const& targets, Armies const& opponent_armies, Moves const& moves) const {
+    Opponents const opponents{opponent_armies};
+    // Each army has one or two images. Image i belongs to army i / images and is
+    // the mirror image if i is odd
+    uint const images = X == Y ? 2 : 1;
     // A few targets fit in one part. In that case the threads divide the armies
     uint   const nr_parts  = Remainders::nr_parts(targets);
-    size_t const nr_armies = armies.size() / ARMY;
-    size_t const chunk     = nr_parts > 1 ? nr_armies : 1 << 14;
-    if (nr_armies == 0) return;
-    uint   const nr_chunks = (nr_armies + chunk - 1) / chunk;
+    size_t const nr_images = armies.size() / ARMY * images;
+    size_t const chunk     = nr_parts > 1 ? nr_images : 1 << 10;
+    if (nr_images == 0) return;
+    uint   const nr_chunks = (nr_images + chunk - 1) / chunk;
     uint   const nr_work   = nr_parts * nr_chunks;
 
+    auto const get_image = [&](size_t i, Coord* to) {
+        Coord const* army = &armies[i / images * ARMY];
+        if (i % images) mirror(army, to);
+        else std::copy_n(army, ARMY, to);
+    };
+
     // Threads that work on different parts can write to the same element
-    vector<atomic<uint8_t>> keep(nr_armies);
+    vector<atomic<uint8_t>> keep(nr_images);
     for (auto& k: keep) k.store(false, memory_order_relaxed);
 
     atomic<uint> next{0};
@@ -3739,7 +3798,7 @@ void UsefulArmies::keep_sources(Armies& armies, Armies const& targets, Moves con
         tid = thid;
         {
             Remainders remainders{sum_hash_, targets};
-            array<Coord, MAX_ARMY> mirrored;
+            array<Coord, MAX_ARMY> image;
             // Only one of nr_parts and nr_chunks can be more than 1
             uint filled = nr_parts;
             while (true) {
@@ -3749,18 +3808,12 @@ void UsefulArmies::keep_sources(Armies& armies, Armies const& targets, Moves con
                 if (part != filled) remainders.fill(part);
                 filled = part;
                 size_t const begin = w % nr_chunks * chunk;
-                size_t const end   = min(begin + chunk, nr_armies);
+                size_t const end   = min(begin + chunk, nr_images);
                 for (size_t i=begin; i<end; ++i) {
                     if (keep[i].load(memory_order_relaxed)) continue;
-                    Coord const* army = &armies[i * ARMY];
-                    // Of an army and its mirror image only one is saved, so also
-                    // try if the mirror image leads to one of the targets
-                    bool found = remainders.reachable(army, moves);
-                    if (!found) {
-                        mirror(army, mirrored.data());
-                        found = remainders.reachable(mirrored.data(), moves);
-                    }
-                    if (found) keep[i].store(true, memory_order_relaxed);
+                    get_image(i, image.data());
+                    if (remainders.reachable(image.data(), moves, opponents))
+                        keep[i].store(true, memory_order_relaxed);
                 }
             }
         }
@@ -3772,12 +3825,16 @@ void UsefulArmies::keep_sources(Armies& armies, Armies const& targets, Moves con
     work(0);
     for (auto& result: results) result.get();
 
-    Coord* to = armies.data();
-    for (size_t i=0; i<nr_armies; ++i)
-        if (keep[i].load(memory_order_relaxed))
-            to = std::copy_n(&armies[i * ARMY], ARMY, to);
-    armies.resize(to - armies.data());
-    armies.shrink_to_fit();
+    size_t nr_kept = 0;
+    for (auto const& k: keep) nr_kept += k.load(memory_order_relaxed);
+    Armies kept(nr_kept * ARMY);
+    Coord* to = kept.data();
+    for (size_t i=0; i<nr_images; ++i)
+        if (keep[i].load(memory_order_relaxed)) {
+            get_image(i, to);
+            to += ARMY;
+        }
+    armies = move(kept);
 }
 
 void UsefulArmies::clean(Army const& final_red, uint last_set) {
@@ -3789,6 +3846,8 @@ void UsefulArmies::clean(Army const& final_red, uint last_set) {
 
     size_t nr_saved = 0, nr_useful = 0;
     for (auto const& armies: armies_) nr_saved += armies.size() / ARMY;
+    // Kept armies and mirror images are counted separately
+    if (X == Y) nr_saved *= 2;
 
     filters_.resize(armies_.size());
     for (uint set = last_set; set < armies_.size(); ++set) {
@@ -3800,7 +3859,7 @@ void UsefulArmies::clean(Army const& final_red, uint last_set) {
             Army const& last = blue ? start.red() : final_red;
             armies.assign(last.begin(), last.end());
         } else {
-            keep_sources(armies, armies_[set-2], blue ? *moves_blue : *moves_red);
+            keep_sources(armies, armies_[set-2], armies_[set-1], blue ? *moves_blue : *moves_red);
             armies_[set-2] = Armies{};
         }
         filters_[set].init(sum_hash_, armies.data(), armies.size() / ARMY);
@@ -3808,7 +3867,7 @@ void UsefulArmies::clean(Army const& final_red, uint last_set) {
     }
     armies_.clear();
     update_allocated();
-    cout << nr_useful << " of " << nr_saved << " armies can lead to the final position\n";
+    cout << nr_useful << " of " << nr_saved << " armies and mirror images can lead to the final position\n";
 }
 
 size_t BoardSubsetBlue::memory_report() const {

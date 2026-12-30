@@ -76,6 +76,7 @@ Statistics NAME(uint thid,
 #if BACKTRACK
     SumHash    const& sum_hash = useful_armies.sum_hash();
     ArmyFilter const& filter   = useful_armies.filter(available_moves-1);
+    ArmyFilter const& filter_opponent = useful_armies.filter(available_moves);
 #endif // BACKTRACK
 
     Statistics stats;
@@ -367,6 +368,20 @@ Statistics NAME(uint thid,
             }
 #endif // BLUE_TO_MOVE
 
+#if BACKTRACK
+            // The filters use the orientation of the final position. Here that can
+            // be the orientation of the board or of its mirror image
+            Army const& opponent = BLUE_TO_MOVE ? red : blue;
+            bool const useful          = filter_opponent.find(sum_hash(opponent.begin()));
+            bool const useful_mirrored = filter_opponent.find(sum_hash.mirrored(opponent.begin()));
+            if (!useful && !useful_mirrored) {
+                if (VERBOSE) logger << "  Prune army of the opponent cannot become its final army\n" << flush;
+                continue;
+            }
+            uint64_t const hash_army          = sum_hash(army.begin());
+            uint64_t const hash_army_mirrored = sum_hash.mirrored(army.begin());
+#endif // BACKTRACK
+
 #if !BLUE_TO_MOVE
             // Only used if blue_look_ahead: The positions red may move to
             PosSet red_targets;
@@ -382,9 +397,6 @@ Statistics NAME(uint thid,
 #endif // !BLUE_TO_MOVE
 
             // Finally, finally we are going to do the actual moves
-#if BACKTRACK
-            uint64_t const hash_army = sum_hash(army.begin());
-#endif // BACKTRACK
             ArmyPos armyE, armyESymmetric;
             for (uint a=0; a<ARMY; ++a) {
                 armyE.copy(army, a);
@@ -420,7 +432,8 @@ Statistics NAME(uint thid,
 #endif // BLUE_TO_MOVE
 
 #if BACKTRACK
-                uint64_t const hash_rest = hash_army - sum_hash(soldier);
+                uint64_t const hash_rest          = hash_army - sum_hash(soldier);
+                uint64_t const hash_rest_mirrored = hash_army_mirrored - sum_hash(soldier.symmetric());
 #endif // BACKTRACK
 
                 // Lines with a jumpee, not counting the soldier that moves
@@ -661,7 +674,8 @@ Statistics NAME(uint thid,
                             continue;
                         }
 #if BACKTRACK
-                        if (!filter.find(hash_rest + sum_hash(val))) {
+                        if (!(useful          && filter.find(hash_rest          + sum_hash(val))) &&
+                            !(useful_mirrored && filter.find(hash_rest_mirrored + sum_hash(val.symmetric())))) {
                             if (VERBOSE) {
                                 logger << "   Move " << soldier << " to " << val << "\n";
                                 logger << "   Prune army cannot become the final army\n";

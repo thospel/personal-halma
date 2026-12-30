@@ -3361,6 +3361,12 @@ class SumHash {
         for (uint i=0; i<ARMY; ++i) hash += numbers_[army[i]];
         return hash;
     }
+    // The hash of the mirror image of the army
+    inline uint64_t mirrored(Coord const* army) const {
+        uint64_t hash = 0;
+        for (uint i=0; i<ARMY; ++i) hash += numbers_[army[i].symmetric()];
+        return hash;
+    }
   private:
     BoardTable<uint64_t> numbers_;
 };
@@ -3369,7 +3375,6 @@ class SumHash {
 // set only stores a part of the hash
 class ArmyFilter {
   public:
-    // Adds the armies and their mirror images
     void init(SumHash const& sum_hash, Coord const* armies, size_t nr_armies);
     // An empty filter accepts all armies
     inline bool find(uint64_t hash) const {
@@ -3396,12 +3401,19 @@ class ArmyFilter {
 // The search saves which armies occur in each set. When the final position is
 // known, clean() walks through the sets from the last to the first. It only keeps
 // an army if a single move could turn it into one of the armies it kept in the next
-// set of the same color. Whether there are soldiers to jump over is ignored, because
-// that depends on the other color.
+// set of the same color. During that move the other color has one of the armies that
+// were kept in the set in between. At least one of these armies must leave the start
+// and end position of the move empty and have the soldiers to jump over. (If there
+// are very many of these armies, only some are tried and the move can be accepted
+// without finding one.)
 //
-// All armies of a game that reaches the final position are kept: each of them was
-// saved, and a single move turns it into the next army of the same color in that
-// game.
+// Of an army and its mirror image only one is saved, but they are tested and kept
+// separately. So the armies of both colors in a possible position have the same
+// orientation.
+//
+// All armies of a game that reaches the final position are kept: each of them or
+// its mirror image was saved, and a single move turns it into the next army of the
+// same color in that game, while the army of the other color was kept too.
 class UsefulArmies {
   public:
     // Set nr_moves consists of the boards with nr_moves moves left
@@ -3411,7 +3423,8 @@ class UsefulArmies {
     void clear();
     bool empty() const PURE { return armies_.empty(); }
     inline SumHash const& sum_hash() const { return sum_hash_; }
-    // Accepts all armies if no armies were saved
+    // The armies in set nr_moves, in the orientation of the final position. Accepts
+    // all armies if no armies were saved
     inline ArmyFilter const& filter(uint nr_moves) const {
         return nr_moves < filters_.size() ? filters_[nr_moves] : no_filter_;
     }
@@ -3421,10 +3434,12 @@ class UsefulArmies {
     // Tells for each start and end position if a soldier can possibly make that move
     using Moves = BoardTable<BoardTable<uint8_t>>;
     class Remainders;
+    class Opponents;
 
     static void init_moves(Moves& moves, bool blue);
-    // Only keeps the armies that a single move can turn into one of targets
-    void keep_sources(Armies& armies, Armies const& targets, Moves const& moves) const;
+    // Replaces the armies by those armies and mirror images that a single move can
+    // turn into one of targets while the other color has one of the opponents
+    void keep_sources(Armies& armies, Armies const& targets, Armies const& opponents, Moves const& moves) const;
 
     SumHash sum_hash_;
     // Index is the number of moves left
