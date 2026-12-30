@@ -2268,7 +2268,10 @@ class Image {
     }
     // (jumpee is RED or BLUE) and (target is EMPTY)
     inline bool jumpable(Coord const jumpee, Coord const target) const PURE {
-        return (get(target) >> get(jumpee)) != 0;
+        // EMPTY is larger than 31, and C++ only defines shifts by less than 32 bits.
+        // The "& 31" costs nothing: the processor ignores the higher bits of the
+        // shift count anyway, so the compiler leaves the mask out.
+        return (get(target) >> (get(jumpee) & 31)) != 0;
     }
     // (jumpee is RED or BLUE) and (target is BLUE or EMPTY)
     inline bool blue_jumpable(Coord const jumpee, Coord const target) const PURE {
