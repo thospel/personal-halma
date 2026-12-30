@@ -3837,7 +3837,7 @@ void UsefulArmies::keep_sources(Armies& armies, Armies const& targets, Armies co
     armies = move(kept);
 }
 
-void UsefulArmies::clean(Army const& final_red, uint last_set) {
+void UsefulArmies::clean(Solution const& solution, uint last_set) {
     sum_hash_.init();
     auto const moves_blue = make_unique<Moves>();
     auto const moves_red  = make_unique<Moves>();
@@ -3856,8 +3856,13 @@ void UsefulArmies::clean(Army const& final_red, uint last_set) {
         auto& armies = armies_[set];
         if (set < last_set+2) {
             Board const start = tables.start();
-            Army const& last = blue ? start.red() : final_red;
+            Army const& last = blue ? start.red() : solution.red;
             armies.assign(last.begin(), last.end());
+        } else if (set == last_set+2) {
+            // Blue filled the red base with the last move
+            armies = armies_[last_set];
+            std::replace(armies.begin(), armies.end(), solution.last_move.to, solution.last_move.from);
+            armies_[last_set] = Armies{};
         } else {
             keep_sources(armies, armies_[set-2], armies_[set-1], blue ? *moves_blue : *moves_red);
             armies_[set-2] = Armies{};
@@ -4966,9 +4971,9 @@ void save_largest_red(vector<ArmyId> const& largest_red) {
     }
 }
 
-int solve(Board const& board, int nr_moves, Army& red_army,
+int solve(Board const& board, int nr_moves, Solution& solution,
           StatisticsList& stats_list, Sec::rep& duration) COLD;
-int solve(Board const& board, int nr_moves, Army& red_army,
+int solve(Board const& board, int nr_moves, Solution& solution,
           StatisticsList& stats_list, Sec::rep& duration) {
     auto start_solve = chrono::steady_clock::now();
     auto const set_duration = [&duration, start_solve]() {
@@ -5122,7 +5127,7 @@ int solve(Board const& board, int nr_moves, Army& red_army,
         cout << stats << flush;
         if (boards_to.solution_id()) {
             red_id = boards_to.solution_id();
-            red_army = boards_to.solution();
+            solution = boards_to.solution();
             if (nr_moves > 1)
                 cout << "Unexpected early solution. Bailing out" << endl;
             ++i;
@@ -5148,14 +5153,15 @@ BoardSetPairs::~BoardSetPairs() {
 }
 
 void backtrack(Board const& board, uint nr_moves, uint solution_moves,
-               Army const& last_red_army,
+               Solution const& solution,
                StatisticsList& stats_list, Sec::rep& duration,
                BoardList& boards) COLD;
 void backtrack(Board const& board, uint nr_moves, uint solution_moves,
-               Army const& last_red_army,
+               Solution const& solution,
                StatisticsList& stats_list, Sec::rep& duration,
                BoardList& boards) {
     cout << "Start backtracking\n";
+    Army const& last_red_army = solution.red;
 
     if (solution_moves > nr_moves)
         throw_logic("solution_moves > nr_moves");
@@ -5169,7 +5175,7 @@ void backtrack(Board const& board, uint nr_moves, uint solution_moves,
 
     // No armies were saved if the final board was given by the user
     if (!useful_armies.empty()) {
-        useful_armies.clean(last_red_army, nr_moves - solution_moves);
+        useful_armies.clean(solution, nr_moves - solution_moves);
         auto stop_clean = chrono::steady_clock::now();
         auto duration_clean = chrono::duration_cast<Sec>(stop_clean-start_backtrack).count();
         cout << setw(7) << duration_clean << " s, useful armies selected" << endl;
@@ -5673,19 +5679,20 @@ void my_main(int UNUSED argc, char const* const* argv) {
     if (is_terminated()) return;
 
     auto start_time = now();
-    Army red_army;
+    // Without a search only the red army is known
+    Solution solution;
     int solution_moves;
     if (input) {
         solution_moves = nr_moves;
         Board final_board{stdin};
-        red_army = final_board.red();
+        solution.red = final_board.red();
     } else
         solution_moves =
-            solve(start_board, nr_moves, red_army, stats_list_solve, solve_duration);
+            solve(start_board, nr_moves, solution, stats_list_solve, solve_duration);
     // No report if option -Q stopped the search before the first move
     if (solution_moves < 0 && stats_list_solve.empty()) return;
     if (solution_moves >= 0)
-        backtrack(start_board, nr_moves, solution_moves, red_army,
+        backtrack(start_board, nr_moves, solution_moves, solution,
                   stats_list_backtrack, backtrack_duration, boards);
     useful_armies.clear();
 

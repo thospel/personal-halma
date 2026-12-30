@@ -583,7 +583,7 @@ Statistics NAME(uint thid,
                             --off;
                             if (off == 0) {
                                 if (!BACKTRACK &&
-                                    boards_to.solve(red_id, red)) {
+                                    boards_to.solve(red_id, Move{soldier, val}, red)) {
                                     logger << "==================================\n";
                                     logger << image.str(soldier, val, BLUE_TO_MOVE ? BLUE : RED) << "Solution!" << endl;
                                 }
