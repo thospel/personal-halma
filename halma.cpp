@@ -633,7 +633,7 @@ ArmyId BoardSubsetBlue::make_room() {
     ArmyId const MIN_SORT = 256;
 
     ArmyId const dropped = size() >= MIN_SORT ? compress() : 0;
-    // Avoid having to do this again soon
+    // Keep a quarter of the memory free, so that the list is not full again soon
     if (size() > allocated() - allocated() / 4) resize();
     return dropped;
 }
@@ -642,7 +642,7 @@ ArmyId BoardSubsetBlue::compress() {
     if (sorted_ == size()) return 0;
 
     ArmyId const old_size = size();
-    // Only sort what was added since the last time
+    // Only the entries that were added since the last compress() are not sorted
     ArmyId* const added = begin() + sorted_;
     lib_sort(added, end());
     ArmyId* const added_end = std::unique(added, end());
