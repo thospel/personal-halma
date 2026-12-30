@@ -245,7 +245,8 @@ class JumpeeCount {
         return true;
     }
   private:
-    // At most every second line has to be crossed
+    // count_[n] is the number of soldiers that need n extra jumpees. A soldier
+    // crosses at most every second line
     array<uint8_t, 17> count_;
 };
 

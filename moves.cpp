@@ -632,7 +632,7 @@ Statistics NAME(uint thid,
                         }
 #if BLUE_TO_MOVE
                         if (available_moves <= off*2+1) {
-                            // From here on every blue move must enter the base
+                            // From here on every blue move must enter the red base
                             Lines const lines = lines_rest | val.lines();
                             JumpeeCount jumpee_count;
                             for (uint i=0; i<ARMY; ++i)
@@ -797,7 +797,7 @@ Statistics NAME(uint thid,
                         }
 #else  // BLUE_TO_MOVE
                         if (blue_base_only) {
-                            // From here on every blue move must enter the base
+                            // From here on every blue move must enter the red base
                             Lines const lines = lines_rest | val.lines();
                             JumpeeCount jumpee_count;
                             for (auto const b: blue)
