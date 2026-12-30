@@ -764,7 +764,7 @@ BoardSubsetRedBuilder::~BoardSubsetRedBuilder() {
     if (armies_end_)
         demallocate(armies_end_ - allocated(), allocated());
     if (fd_ >= 0) {
-        if (army_mmap_) FdUnmap(army_mmap_, offset_ / sizeof(army_mmap_[0]));
+        if (army_mmap_) FdUnmap(army_mmap_, offset_);
         Close(fd_, filename_);
     }
     // logger << "Destroy BoardSubsetRedBuilder hash " << static_cast<void const *>(armies_) << " (size " << real_allocated_ << "), list " << static_cast<void const *>(army_list) << " (size " << FACTOR(real_allocated_) << ")\n" << flush;
