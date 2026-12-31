@@ -345,23 +345,15 @@ Statistics NAME(uint thid,
                     ++balance_count_from[pos.parity()];
             }
 
-            // The targets of a red soldier are stored from the start of the array.
-            // The positions from which blue can jump to the shallow red base are
-            // stored from the end. These can be anywhere on the board
-            array<Coord, MAX_TARGETS+MAX_POSITIONS> reachable;
-            uint red_top_from = 0;
+            array<Coord, MAX_TARGETS> reachable;
+            // Number of empty positions in the shallow red base
+            uint red_empty = 0;
             LineSum red_lines;
             uint deep_red_empty = 2;
             if (blue_base_only) {
                 for (auto const pos: red) red_lines.add(pos.lines());
-                // Find EMPTY in the shallow red base
-                red_top_from = reachable.size()-1;
-                // Walk shallow red positions
-                for (uint i = tables.nr_deep_red(); i < ARMY; ++i) {
-                    Coord const r = tables.deep_red_base(i);
-                    reachable[red_top_from] = r;
-                    red_top_from -= image.is_EMPTY(r);
-                }
+                for (uint i = tables.nr_deep_red(); i < ARMY; ++i)
+                    red_empty += image.is_EMPTY(tables.deep_red_base(i));
                 if (non_blue) {
                     deep_red_empty = 0;
                     int i = tables.nr_deep_red();
@@ -419,12 +411,6 @@ Statistics NAME(uint thid,
                 edge_count -= soldier.edge_red();
                 EdgeSlides const edge_slides_rest = edge_slides_army - soldier.edge_slides();
 #else
-                uint red_top = 0;
-                if (blue_base_only) {
-                    reachable[red_top_from] = soldier;
-                    red_top = red_top_from - soldier.shallow_red();
-                }
-
 # if BACKTRACK
                 int backtrack_count = backtrack_count_from + backtrack[soldier];
                 int backtrack_count_symmetric = backtrack_count_symmetric_from + backtrack_symmetric[soldier];
@@ -880,6 +866,10 @@ Statistics NAME(uint thid,
                                 continue;
                             }
                         }
+                        // If every blue move must enter the red base this also covers
+                        // a shallow red base that is full, and one that no blue
+                        // soldier can reach with a slide or with jumps. Separate
+                        // tests for these would not reject any other board
                         if (blue_look_ahead &&
                             !next_entry.blue_to_move(source, red_moved[i])) {
                             if (VERBOSE) {
@@ -890,87 +880,18 @@ Statistics NAME(uint thid,
                             continue;
                         }
                         if (blue_base_only) {
-                            uint r_top = red_top;
-
-                            if (slides || tables.slides_can_cancel()) {
-                                for (uint i = r_top+1; i < reachable.size(); ++i) {
-                                    auto targets = reachable[i].slide_targets();
-                                    for (uint r = 0; r < RULES; ++r, targets.next()) {
-                                        auto const target = targets.current();
-                                        if (target.base_red()) continue;
-                                        if (image.get(target) == BLUE)
-                                            goto SLIDABLE;
-                                    }
+                            // Blue must fill the only empty position of the red
+                            // base. After that a red soldier can only leave the deep
+                            // red base through an empty position of the shallow red
+                            // base. While it stands there blue cannot enter
+                            if (red_empty + soldier.shallow_red() - val.shallow_red() == 1 &&
+                                deep_red_empty + soldier.deep_red() - val.deep_red() == 0) {
+                                if (VERBOSE) {
+                                    logger << "   Move " << soldier << " to " << val << "\n";
+                                    logger << "   Prune deep out of time\n";
+                                    logger.flush();
                                 }
-                            }
-
-                            image.set(soldier, EMPTY);
-                            for (uint i = r_top+1; i < reachable.size(); ++i)
-                                image.set(reachable[i], COLORS);
-                            // Setting pos val must be able to override COLORS
-                            // since val can be shallow red leading to a false
-                            // EMPTY
-                            image.set(val, RED);
-
-                            // logger << "Start mass backtrack:\n" << image;
-                            for (uint i = reachable.size()-1; i > r_top; --i) {
-                                auto jumpees      = reachable[i].jumpees();
-                                auto jump_targets = reachable[i].jump_targets();
-                                for (uint r = 0; r < RULES; ++r, jumpees.next(), jump_targets.next()) {
-                                    auto const jumpee = jumpees.current();
-                                    auto const target = jump_targets.current();
-                                    if (!image.blue_jumpable(jumpee, target))
-                                        continue;
-                                    Color c = image.get(target);
-                                    if (c == BLUE) {
-                                        if (!target.base_red()) goto ACCEPTABLE;
-                                        continue;
-                                    }
-                                    image.set(target, COLORS);
-                                    reachable[r_top--] = target;
-                                }
-                            }
-                            // logger << "Failed mass backtrack:\n" << image;
-                            for (uint i = reachable.size()-1; i > r_top; --i)
-                                image.set(reachable[i], EMPTY);
-                            image.set(val, EMPTY);
-                            image.set(soldier, RED);
-                            if (VERBOSE) {
-                                logger << "   Move " << soldier << " to " << val << "\n";
-                                logger << "   Prune blue cannot jump to target\n";
-                                logger.flush();
-                            }
-                            continue;
-                          ACCEPTABLE:
-                            // logger << "Succeeded mass backtrack:\n" << image;
-                            for (uint i = reachable.size()-1; i > r_top; --i)
-                                image.set(reachable[i], EMPTY);
-                            image.set(val, EMPTY);
-                            image.set(soldier, RED);
-
-                          SLIDABLE:
-                            r_top = red_top + val.shallow_red();
-                            uint r_empty = reachable.size()-1 - r_top;
-                            if (r_empty <= 1) {
-                                if (r_empty < 1) {
-                                    // Shallow full. Red moved into base
-                                    // (Since there was an EMPTY that got
-                                    //  succesfully backtracked)
-                                    if (VERBOSE) {
-                                        logger << "   Move " << soldier << " to " << val << "\n";
-                                        logger << "   Prune red base blocked\n";
-                                        logger.flush();
-                                    }
-                                    continue;
-                                }
-                                if (deep_red_empty + soldier.deep_red() - val.deep_red() == 0) {
-                                    if (VERBOSE) {
-                                        logger << "   Move " << soldier << " to " << val << "\n";
-                                        logger << "   Prune deep out of time\n";
-                                        logger.flush();
-                                    }
-                                    continue;
-                                }
+                                continue;
                             }
                         }
 #endif // BLUE_TO_MOVE
