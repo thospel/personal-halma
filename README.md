@@ -316,11 +316,25 @@ it can find games, but cannot prove that there are none.
 | `-u` | Red may only move forward, towards the blue corner. Red may move freely inside the blue base. |
 | `-z` | A red piece that has reached the blue base may not leave it. |
 | `-Z` | A blue piece that has reached the red base may not leave it. |
+| `-w n` | A red piece that lands outside both bases must be at most `n` squares from the corridor; see below. A smaller `n` is stricter. |
+| `-W` | A red piece that lands outside both bases must be on or next to (also diagonally) the bridge; see below. |
 | `-b n` | Keep the red army balanced; see below. A smaller `n` is stricter, and 0 is the strictest. |
 | `-B n` | Apply the restriction of `-b` later (positive `n`) or earlier (negative `n`) in the game. |
 | `-c n` | Discard an arbitrary part of the red arrangements after each move: a fraction of about n / 2<sup>32</sup>. For example, `-c 0x80000000` discards half of them. |
 | `-P` | Players may not pass. |
 | `-C` | Like `-P`, and a chain of jumps may not end where it started. |
+
+About `-w`: the corridor is a straight line between the two bases. Take all pairs
+of a blue base square and a red base square that are as close together as
+possible, counting a diagonal step as one step. The line joins the average of the
+blue squares in these pairs with the average of their red squares. The distance
+to the line is counted along a row or a column, whichever crosses the line more
+steeply. On a square board the line is the diagonal through both bases.
+
+About `-W`: the bridge is made of the free squares outside both bases that can be
+reached by jumping, over the pieces on the board, from the blue base as well as
+from the red base. There is no restriction while no chain of jumps leads from the
+blue base to the red base.
 
 Only `-P` and `-C` restrict turns that leave the board unchanged. The other options
 always allow a pass.

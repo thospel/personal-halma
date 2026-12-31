@@ -147,6 +147,8 @@ extern bool prune_jump;
 extern bool california_red;
 extern bool california_blue;
 extern bool unidirectional_red;
+extern int  red_corridor;
+extern bool red_bridge;
 extern int example;
 
 const char letters[] = "abcdefghijklmnopqrstuvwxyz";
@@ -2953,6 +2955,10 @@ class Jumpees {
     // The positions next to a jumpee in each direction
     PosSet right_, left_, down_, up_, up_right_, down_left_, down_right_, up_left_;
 };
+
+// The squares a red soldier may land on if red moves from the board with these
+// armies, as far as options -w and -W restrict that
+NOINLINE PosSet red_landings(Army const& blue, Army const& red) HOT;
 
 // The lines (see Coord::lines()) of a group of soldiers
 struct LineSum {
