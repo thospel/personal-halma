@@ -18,7 +18,7 @@ it:
 
 > George I. Bell, [The shortest game of Chinese Checkers and related
 > problems](https://arxiv.org/abs/0803.1245), *INTEGERS: Electronic Journal of
-> Combinatorial Number Theory* 9 (2009), #G01.
+> Combinatorial Number Theory* 9 (2009), #G01
 
 - [The puzzle](#the-puzzle)
 - [Results so far](#results-so-far)
@@ -42,7 +42,7 @@ by standing where blue can jump over it
 The players take turns. In one move a player moves one piece of their own
 colour, in one of two ways:
 
-- **Slide**: move to a free neighbouring square.
+- **Slide**: move to a free neighbouring square
 - **Jump**: leap over a neighbouring piece of either colour to the free square
   directly behind it. The same piece may continue with further jumps, and the
   whole chain counts as one move. Pieces that are jumped over stay on the board
