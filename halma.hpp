@@ -3397,7 +3397,7 @@ class NextEntry {
     // must take a blue soldier from outside the red base onto it, and each red move
     // adds at most one jumpee. So a blue soldier that enters after m red moves can
     // jump over at most m positions that are neither occupied yet nor on the red
-    // base. Returns false if too few soldiers can enter early enough.
+    // base. Returns false if too few soldiers can enter early enough
     //   red:       all positions where a red soldier may be
     //   nr:        number of blue soldiers outside the red base
     //   red_moves: number of red moves before the next blue move (0 or 1)
