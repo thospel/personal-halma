@@ -3350,6 +3350,26 @@ class NextEntry {
     // Returns true if a blue soldier can also enter without that move.
     //   blue:     positions a blue soldier cannot use
     bool allow_entry(Goal& goal, Enter const& enter, PosSet const& outside, PosSet const& blue, Jumpees const& jumpees) const;
+    // Restrict goal.targets such that a blue soldier can enter after the red move,
+    // and to positions red can reach if red must move to a target. Returns false if
+    // no target is left
+    //   movers: the red soldiers that may move
+    inline bool restrict_goal(Goal& goal, Enter const& enter, PosSet const& outside, PosSet const& blue,
+                              PosSet const& movers, Jumpees const& jumpees, PosSet const& empty) const;
+    // Which red moves can open a way into the red base
+    struct WayIn {
+        // Every red soldier that may move can go to one of these positions
+        PosSet connect;
+        // Only these red soldiers can go to any other position
+        PosSet blockers;
+    };
+    // If no blue soldier in outside can enter the red base yet, find the red moves
+    // that can change that, and restrict goal.targets if a move must go to
+    // connect. Otherwise all red moves are allowed
+    //   movers: the red soldiers that may move
+    //   sure:   the positions that certainly have a red soldier
+    inline WayIn open_way_in(Goal& goal, PosSet const& outside, PosSet const& movers, PosSet const& sure,
+                             Jumpees const& jumpees, PosSet const& empty) const;
 
     // Each thread remembers 2^ENTER_BITS results of find_enter()
     static uint const ENTER_BITS = 12;

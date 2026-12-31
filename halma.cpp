@@ -3148,6 +3148,28 @@ bool NextEntry::jumpees_in_time(Enter const& enter, PosSet const& blue, PosSet c
     }
 }
 
+bool NextEntry::restrict_goal(Goal& goal, Enter const& enter, PosSet const& outside, PosSet const& blue,
+                              PosSet const& movers, Jumpees const& jumpees, PosSet const& empty) const {
+    if (allow_entry(goal, enter, outside, blue, jumpees) && !goal.urgent) return true;
+    goal.targets = goal.targets & (slides(movers) | reachable(movers, jumpees, empty));
+    return !goal.targets.empty();
+}
+
+NextEntry::WayIn NextEntry::open_way_in(Goal& goal, PosSet const& outside, PosSet const& movers, PosSet const& sure,
+                                        Jumpees const& jumpees, PosSet const& empty) const {
+    WayIn result{board_, movers};
+    PosSet const holes       = red_base_ & empty;
+    PosSet const inner       = reachable(holes, jumpees, empty);
+    PosSet const inner_jumps = jumps(inner, jumpees);
+    if (((inner_jumps | slides(holes)) & outside).empty()) {
+        PosSet const outer = reachable(outside, jumpees, empty);
+        result.connect  = connections(inner, outer);
+        result.blockers = movers & sure & (inner_jumps | jumps(outer, jumpees) | red_base_);
+        if (result.blockers.empty()) goal.targets = goal.targets & result.connect;
+    }
+    return result;
+}
+
 bool NextEntry::blue_possible(Enter const& enter, PosSet const& blue, RedArmies const& red, uint nr, int depth, uint& budget) const {
     if (budget == 0) return true;
     --budget;
@@ -3176,11 +3198,7 @@ bool NextEntry::blue_possible(Enter const& enter, PosSet const& blue, RedArmies 
         PosSet const empty_left    = empty | soldier;
         Goal next = goal(outside_left, lines_red | blue_left.lines(), empty_left);
         if (next.targets.empty()) return false;
-        if (!allow_entry(next, enter, outside_left, blue_left, jumpees_left) || next.urgent) {
-            next.targets = next.targets &
-                (slides(movers) | reachable(movers, jumpees_left, empty_left));
-            if (next.targets.empty()) return false;
-        }
+        if (!restrict_goal(next, enter, outside_left, blue_left, movers, jumpees_left, empty_left)) return false;
         if (depth <= 0) return true;
 
         PosSet const to = entry_holes(enter, soldier, holes, jumpees, empty);
@@ -3210,22 +3228,12 @@ bool NextEntry::red_possible(PosSet const& blue, RedArmies const& red, Goal goal
 
     // If no blue soldier can enter yet, the red move must open a way in. A
     // position that is not sure is not in the way of anything
-    PosSet connect  = board_;
-    PosSet blockers = movers;
-    PosSet const holes       = red_base_ & empty;
-    PosSet const inner       = reachable(holes, jumpees, empty);
-    PosSet const inner_jumps = jumps(inner, jumpees);
-    if (((inner_jumps | slides(holes)) & outside).empty()) {
-        PosSet const outer = reachable(outside, jumpees, empty);
-        connect  = connections(inner, outer);
-        blockers = movers & red.sure & (inner_jumps | jumps(outer, jumpees) | red_base_);
-        if (blockers.empty()) goal.targets = goal.targets & connect;
-    }
+    WayIn const way_in = open_way_in(goal, outside, movers, red.sure, jumpees, empty);
 
     return goal.targets.any_of([&](Coord to) {
         PosSet const target{to};
         PosSet const sources = reachable(target, jumpees, empty);
-        return ((jumps(sources, jumpees) | slides(target)) & (connect.get(to) ? movers : blockers)).any_of([&](Coord from) {
+        return ((jumps(sources, jumpees) | slides(target)) & (way_in.connect.get(to) ? movers : way_in.blockers)).any_of([&](Coord from) {
             PosSet const soldier{from};
             RedArmies const moved{(red.sure - soldier) | target, (red.possible - soldier) | target};
             // Copied because the calls below can replace the remembered result
@@ -3292,25 +3300,14 @@ bool NextEntry::red_possible(Work& work, PosSet const& blue, PosSet const& red, 
     // If no blue soldier can enter yet, the red move must open a way in. Either
     // it adds the jumpee that connects the positions near the red base to those
     // near a blue soldier, or it leaves a position that was in the way
-    PosSet connect  = board_;
-    PosSet blockers = movers;
-    PosSet const outside     = blue - red_base_;
-    PosSet const holes       = red_base_ & empty;
-    PosSet const inner       = reachable(holes, jumpees, empty);
-    PosSet const inner_jumps = jumps(inner, jumpees);
-    if (((inner_jumps | slides(holes)) & outside).empty()) {
-        PosSet const outer = reachable(outside, jumpees, empty);
-        connect  = connections(inner, outer);
-        blockers = movers & (inner_jumps | jumps(outer, jumpees) | red_base_);
-        if (blockers.empty()) goal.targets = goal.targets & connect;
-    }
+    WayIn const way_in = open_way_in(goal, blue - red_base_, movers, red, jumpees, empty);
 
     ReasonCache::Claim const reasons{work.reasons, blue, false};
     Reasons::Holding holding;
     reasons->restrict_targets(red, goal.targets, holding);
     return goal.targets.any_of([&](Coord to) {
         PosSet const target{to};
-        PosSet const useful = holding.sources(connect.get(to) ? movers : blockers, to);
+        PosSet const useful = holding.sources(way_in.connect.get(to) ? movers : way_in.blockers, to);
         if (useful.empty()) return false;
         // Jumps can be reversed, so look from the target which soldiers can come
         PosSet const sources = reachable(target, jumpees, empty);
@@ -3357,11 +3354,7 @@ bool NextEntry::blue_possible(Work& work, Reasons const& reasons, PosSet const& 
         Goal next = goal(reasons.key(false, from, from), outside_left,
                          reasons.missing_without(from, lines_red), empty_left);
         if (next.targets.empty()) return false;
-        if (!allow_entry(next, enter, outside_left, blue_left, jumpees_left) || next.urgent) {
-            next.targets = next.targets &
-                (slides(movers) | reachable(movers, jumpees_left, empty_left));
-            if (next.targets.empty()) return false;
-        }
+        if (!restrict_goal(next, enter, outside_left, blue_left, movers, jumpees_left, empty_left)) return false;
         if (depth <= 0) return jumpees_in_time(enter, blue_left, red, nr-1, 1);
 
         // Then try all holes the soldier can reach
