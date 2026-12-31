@@ -4987,7 +4987,7 @@ void play(bool print_moves) {
         ArmySet  army_set[3];
         bool blue_to_move = nr_moves & 1;
         if (blue_to_move) {
-            BoardSetRed red_boards{false};
+            BoardSetRed red_boards{red_file ? true : false};
             red_boards.grow(1);
             red_boards.insert(board, army_set[0], army_set[1]);
             army_set[0].drop_hash();
@@ -5014,7 +5014,7 @@ void play(bool print_moves) {
             army_set[0].drop_hash();
             army_set[1].convert_hash();
 
-            BoardSetRed red_boards{false};
+            BoardSetRed red_boards{red_file ? true : false};
             red_boards.grow(blue_boards.back_id());
             auto stats = make_all_red_moves
                 (blue_boards, red_boards,
