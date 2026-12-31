@@ -10,7 +10,7 @@ program does not play the game against you. It answers a puzzle about it:
 For a given board size, number of pieces and set of allowed directions, the
 program finds such a shortest game and shows it move by move. It can also
 establish that no shorter game exists, by exhaustively searching all
-possibilities.
+possibilities
 
 The program is based on the following paper, which asks the same question for
 Chinese Checkers, Halma and related games. It could not have been written without
@@ -35,7 +35,7 @@ Two armies of equal size, blue and red, start in opposite corners of a
 rectangular board. The squares an army starts on are called its **base**. The
 game ends as soon as blue occupies every square of the red base. Red does not
 have to reach the blue base. It only has to get out of the way, and it can help
-by standing where blue can jump over it.
+by standing where blue can jump over it
 
 ![Start position and a possible end position on a 9x9 board](docs/start.svg)
 
@@ -45,7 +45,7 @@ colour, in one of two ways:
 - **Slide**: move to a free neighbouring square.
 - **Jump**: leap over a neighbouring piece of either colour to the free square
   directly behind it. The same piece may continue with further jumps, and the
-  whole chain counts as one move. Pieces that are jumped over stay on the board.
+  whole chain counts as one move. Pieces that are jumped over stay on the board
 
 ![A slide and a chain of two jumps](docs/moves.svg)
 
@@ -55,23 +55,23 @@ Three rulesets determine the directions in which pieces can slide and jump:
 
 | Ruleset | Allowed directions |
 |---|---|
-| 4 | Horizontal and vertical. |
-| 6 | Horizontal, vertical and one of the two diagonals. This is equivalent to playing on a board of hexagons. |
-| 8 | Horizontal, vertical and both diagonals, as in traditional Halma. |
+| 4 | Horizontal and vertical |
+| 6 | Horizontal, vertical and one of the two diagonals. This is equivalent to playing on a board of hexagons |
+| 8 | Horizontal, vertical and both diagonals, as in traditional Halma |
 
 The remaining rules are:
 
-- The length of a game is the number of moves by blue and red **together**.
+- The length of a game is the number of moves by blue and red **together**
 - Either colour may start. Blue always makes the last move, so blue starts if the
-  length is odd and red starts if it is even.
-- A player may pass. A pass counts as a move.
+  length is odd and red starts if it is even
+- A player may pass. A pass counts as a move
 - Pieces may enter and leave both bases freely
 
 ## Results so far
 
 These are the shortest games found, with reports of the runs in this repository.
 "Shorter games excluded" means that an exhaustive search for a game of one move
-less found nothing.
+less found nothing
 
 | Board | Pieces per army | Ruleset | Shortest game found | Shorter games excluded |
 |---|---|---|---|---|
@@ -99,14 +99,14 @@ Then download and build the program:
     make CXX=g++
 
 This creates the executable `halma` in the current directory. If you have
-`ccache` installed, plain `make` works too and makes repeated builds faster.
+`ccache` installed, plain `make` works too and makes repeated builds faster
 
 Two things to be aware of:
 
 - Build inside the git checkout, not from a downloaded archive. The build uses
-  `git` to record the version in the program.
+  `git` to record the version in the program
 - The program is optimised for the processor it is built on, and may not run on a
-  different type. Build it on the machine where you want to use it.
+  different type. Build it on the machine where you want to use it
 
 ## A first run
 
@@ -137,7 +137,7 @@ Ask for 18 moves instead and the answer is `no solution`:
 
 Because passing is allowed, a game shorter than N can always be stretched to N
 moves by adding passes at the start. So if there is no game of 18 moves, there is
-no shorter one either, and 19 is the minimum for this board.
+no shorter one either, and 19 is the minimum for this board
 
 The full form of the command is
 
@@ -146,15 +146,15 @@ The full form of the command is
 Without options the program uses a 9x9 board, 10 pieces per army and ruleset 6.
 Without N it uses a simple lower bound: a number of moves that every game needs
 at the very least. Every run prints this bound as
-`Minimum possible number of moves`.
+`Minimum possible number of moves`
 
 Run the program from the directory that contains this README. It writes a
-[report](#reports) to a subdirectory of the current directory.
+[report](#reports) to a subdirectory of the current directory
 
 ## Finding the shortest game
 
 To find the shortest game, start with N at the lower bound and increase it by one
-until a game is found.
+until a game is found
 
 ### Safe and optimistic searches
 
@@ -164,11 +164,11 @@ which differ in what they discard:
 
 - A **safe search** is what you get by default. It only discards positions from
   which blue cannot fill the red base in the moves that are left. If it finds no
-  game, there is none.
+  game, there is none
 - An **optimistic search** also discards positions that merely look unpromising,
   such as those where red moves backwards. You select these extra restrictions
   with [options](#optimistic-restrictions). The search needs much less time and
-  memory, but it can miss solutions. If it finds no game, that proves nothing.
+  memory, but it can miss solutions. If it finds no game, that proves nothing
 
 Any game that is found is a real game, whichever search found it. That leads to
 the following division of work:
@@ -188,14 +188,14 @@ safe searches are all you need:
     done
 
 The lower bound for this board is 15. The runs for 15 to 18 end with
-`no solution` and the run for 19 finds a game, so the minimum is 19.
+`no solution` and the run for 19 finds a game, so the minimum is 19
 
 ### Large boards
 
 Searches with N well below the minimum finish quickly, but they become much
 heavier as N approaches it. The heaviest is usually the safe search at the
 minimum itself, which may need more memory than you have. Fortunately you can
-often avoid that one, because an optimistic search is enough to find a game.
+often avoid that one, because an optimistic search is enough to find a game
 
 So begin with safe searches from the lower bound upwards. Once they become slow,
 try an optimistic search first for each N, and use the safe search only if the
@@ -223,14 +223,14 @@ game in about a minute, using less than 500 MB of memory:
 
     ./halma -b 1 -s -j -u -z -Z 30
 
-So the minimum for this board is 30.
+So the minimum for this board is 30
 
 Choosing the restrictions takes some experimenting. More restrictions make the
 search lighter, but also make it more likely that every solution is missed. The
-[stored reports](#reports) show which ones were used for each solution.
+[stored reports](#reports) show which ones were used for each solution
 
 Do not start with an N that is far too high. The extra moves leave so much
-freedom that few positions can be discarded, and the search becomes enormous.
+freedom that few positions can be discarded, and the search becomes enormous
 
 ## Monitoring a running search
 
@@ -249,15 +249,15 @@ right:
 
 | Column | Meaning |
 |---|---|
-| `0 s` | Time spent on this move, in seconds. |
-| `set 29` | Number of moves still to go. The search is finished at 0. |
-| `8 boards` | Number of positions kept. |
-| `8 armies` | Number of different arrangements of the colour that just moved. |
-| `134/160 MB` | Memory allocated by the search, and total memory in use by the program. |
+| `0 s` | Time spent on this move, in seconds |
+| `set 29` | Number of moves still to go. The search is finished at 0 |
+| `8 boards` | Number of positions kept |
+| `8 armies` | Number of different arrangements of the colour that just moved |
+| `134/160 MB` | Memory allocated by the search, and total memory in use by the program |
 
 The number of positions normally rises to a peak and then falls again. The peak
 determines how much memory you need. Once the numbers are falling, the worst is
-over. If they reach 0, there is no solution.
+over. If they reach 0, there is no solution
 
 For a long search, send the output to a file and follow it there:
 
@@ -268,15 +268,15 @@ For a long search, send the output to a file and follow it there:
 
 On large boards a single move can take hours. You can ask the program for
 information, or adjust it, by sending it a signal. Replace `PID` by the process
-id, which is printed as `Pid:` at the start of the output.
+id, which is printed as `Pid:` at the start of the output
 
 | Command | Effect |
 |---|---|
-| `kill -SYS PID` | Show the progress within the current move. |
-| `kill -USR1 PID` | Use one thread less, for example to free a processor for other work. |
-| `kill -USR2 PID` | Use one thread more. |
-| `kill -INT PID` | Stop the search and write a report of the part that was done. Ctrl-C does the same. |
-| `kill -STKFLT PID` | Switch detailed memory reports on or off. They are long, and appear after each move and with each progress report. |
+| `kill -SYS PID` | Show the progress within the current move |
+| `kill -USR1 PID` | Use one thread less, for example to free a processor for other work |
+| `kill -USR2 PID` | Use one thread more |
+| `kill -INT PID` | Stop the search and write a report of the part that was done. Ctrl-C does the same |
+| `kill -STKFLT PID` | Switch detailed memory reports on or off. They are long, and appear after each move and with each progress report |
 
 The answer to `kill -SYS` looks like this:
 
@@ -284,7 +284,7 @@ The answer to `kill -SYS` looks like this:
         3,235,780 boards ->     47,074,018 boards,        3,001 armies
 
 Here 3,235,780 positions still have to be processed for the current move, and
-those already processed have led to 47,074,018 new positions so far.
+those already processed have led to 47,074,018 new positions so far
 
 ### Warnings at the start
 
@@ -303,29 +303,29 @@ options.
 
 | Option | Meaning |
 |---|---|
-| `-x n`, `-y n` | Width and height of the board, at most 16. If you give only one, the board is square. Default: 9x9. |
-| `-a n` | Number of pieces per army. Default: 10. |
-| `-r n` | Ruleset: 4, 6 or 8. Default: 6. |
+| `-x n`, `-y n` | Width and height of the board, at most 16. If you give only one, the board is square. Default: 9x9 |
+| `-a n` | Number of pieces per army. Default: 10 |
+| `-r n` | Ruleset: 4, 6 or 8. Default: 6 |
 
 ### Optimistic restrictions
 
 All of these are off by default. Using any of them makes the search optimistic:
-it can find games, but cannot prove that there are none.
+it can find games, but cannot prove that there are none
 
 | Option | Restriction |
 |---|---|
 | `-s` | Blue may only slide if the piece starts in the blue base or ends in the red base. Blue may not slide at all while every one of the four groups of squares described below `-b` has enough blue pieces for the red base. |
-| `-j` | Blue may only jump if the piece starts in the blue base or ends in the red base. |
+| `-j` | Blue may only jump if the piece starts in the blue base or ends in the red base |
 | `-u` | Red may only move forward, towards the blue corner. Red may move freely inside the blue base. |
-| `-z` | A red piece that has reached the blue base may not leave it. |
-| `-Z` | A blue piece that has reached the red base may not leave it. |
+| `-z` | A red piece that has reached the blue base may not leave it |
+| `-Z` | A blue piece that has reached the red base may not leave it |
 | `-w n` | A red piece that lands outside both bases must be at most `n` squares from the corridor; see below. A smaller `n` is stricter. |
 | `-W` | A red piece that lands outside both bases must be on or next to (also diagonally) the bridge; see below. |
-| `-b n` | Keep the red army balanced; see below. A smaller `n` is stricter, and 0 is the strictest. |
-| `-B n` | Apply the restriction of `-b` later (positive `n`) or earlier (negative `n`) in the game. |
-| `-c n` | Discard an arbitrary part of the red arrangements after each move: a fraction of about n / 2<sup>32</sup>. For example, `-c 0x80000000` discards half of them. |
-| `-P` | Players may not pass. |
-| `-C` | Like `-P`, and a chain of jumps may not end where it started. |
+| `-b n` | Keep the red army balanced; see below. A smaller `n` is stricter, and 0 is the strictest |
+| `-B n` | Apply the restriction of `-b` later (positive `n`) or earlier (negative `n`) in the game |
+| `-c n` | Discard an arbitrary part of the red arrangements after each move: a fraction of about n / 2<sup>32</sup>. For example, `-c 0x80000000` discards half of them |
+| `-P` | Players may not pass |
+| `-C` | Like `-P`, and a chain of jumps may not end where it started |
 
 About `-w`: the corridor is a straight line between the two bases. Take all pairs
 of a blue base square and a red base square that are as close together as
@@ -347,40 +347,40 @@ whether the piece is in an odd or even column, or in an odd or even row. This
 divides the squares into four groups, and a piece can only change group by
 sliding. With `-b n` the number of red pieces in each group may differ from an
 equal division by at most `n`. The restriction is looser early in the game and
-tightens towards the end.
+tightens towards the end
 
 ### Running the search
 
 | Option | Meaning |
 |---|---|
-| `-t n` | Number of threads. By default the program uses all processors. |
-| `-A` | File the report under `solutions/` or `failures/`; see [Reports](#reports). |
-| `-I` | Schedule the program as a normal interactive process instead of a background (batch) job. |
-| `-M` | Do not lock memory. By default the program tries to keep important data from being swapped out. |
+| `-t n` | Number of threads. By default the program uses all processors |
+| `-A` | File the report under `solutions/` or `failures/`; see [Reports](#reports) |
+| `-I` | Schedule the program as a normal interactive process instead of a background (batch) job |
+| `-M` | Do not lock memory. By default the program tries to keep important data from being swapped out |
 | `-L` | Write large numbers without commas, for example 31704 instead of 31,704. |
 
 ### Extra output
 
 | Option | Meaning |
 |---|---|
-| `-S` | Print statistics for each move of the search, such as processor use. |
-| `-H` | Print statistics about the internal hash tables. |
-| `-e`, `-E` | Show an example position (`-e`) or a random one (`-E`) after each move of the search. |
-| `-T` | Show the tables that the program calculates for the board, such as distances to the red base. |
-| `-v` | Print every move that is considered. Only practical for tiny boards. |
-| `-V n` | Switch the output of `-v` on when n moves are left to search, or off if `-v` is also given. |
+| `-S` | Print statistics for each move of the search, such as processor use |
+| `-H` | Print statistics about the internal hash tables |
+| `-e`, `-E` | Show an example position (`-e`) or a random one (`-E`) after each move of the search |
+| `-T` | Show the tables that the program calculates for the board, such as distances to the red base |
+| `-v` | Print every move that is considered. Only practical for tiny boards |
+| `-V n` | Switch the output of `-v` on when n moves are left to search, or off if `-v` is also given |
 
 ### Special purposes
 
 | Option | Meaning |
 |---|---|
-| `-Q n` | Stop the search when n moves are left. |
+| `-Q n` | Stop the search when n moves are left |
 | `-q` | Reserved for experiments. |
-| `-i` | Do not search, but read the final position of a game of N moves from standard input, drawn the way the program prints positions, and reconstruct the game that leads to it. |
-| `-p` | Replay a game that is built into the program. Only available for some boards. |
-| `-f prefix` | Keep part of the data in files whose names start with `prefix`. |
-| `-R file` | Write a sample of the internal data to a file for analysis. |
-| `-F` | On an internal error, abort and leave a core dump for debugging. |
+| `-i` | Do not search, but read the final position of a game of N moves from standard input, drawn the way the program prints positions, and reconstruct the game that leads to it |
+| `-p` | Replay a game that is built into the program. Only available for some boards |
+| `-f prefix` | Keep part of the data in files whose names start with `prefix` |
+| `-R file` | Write a sample of the internal data to a file for analysis |
+| `-F` | On an internal error, abort and leave a core dump for debugging |
 
 ## Reports
 
@@ -391,17 +391,17 @@ in it.
 The name of a report describes the search. For example,
 `halma-X9Y9Army10Rule6_30` is about a 9x9 board with 10 pieces per army,
 ruleset 6 and games of 30 moves. Repeating a search with the same board and N
-overwrites the earlier report in the same directory.
+overwrites the earlier report in the same directory
 
 | Directory | Contents |
 |---|---|
-| `attempts/` | The reports of your own runs. This is the default, and git ignores these files. |
-| `solutions/` | Searches that found a game. |
-| `failures/` | Safe searches that found none, showing that there is no game of that length. |
+| `attempts/` | The reports of your own runs. This is the default, and git ignores these files |
+| `solutions/` | Searches that found a game |
+| `failures/` | Safe searches that found none, showing that there is no game of that length |
 
 With `-A` the program files a report under `solutions/` or `failures/`, depending
 on the result. An optimistic search that finds nothing still goes to `attempts/`,
-since it does not show anything. The same holds for a search that you interrupt.
+since it does not show anything. The same holds for a search that you interrupt
 
 The report `NAME.md` is shown directly by GitHub. Its pictures are in the
 `images/` subdirectory. `html/NAME.html` is the complete report in a single file,
