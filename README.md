@@ -314,7 +314,7 @@ it can find games, but cannot prove that there are none
 
 | Option | Restriction |
 |---|---|
-| `-s` | Blue may only slide if the piece starts in the blue base or ends in the red base. Blue may not slide at all while every one of the four groups of squares described below `-b` has enough blue pieces for the red base. |
+| `-s` | Blue may only slide if the piece starts in the blue base or ends in the red base. Blue may not slide at all while every one of the four groups of squares described below `-b` has enough blue pieces for the red base |
 | `-j` | Blue may only jump if the piece starts in the blue base or ends in the red base |
 | `-u` | Red may only move forward, towards the blue corner. Red may move freely inside the blue base |
 | `-z` | A red piece that has reached the blue base may not leave it |
