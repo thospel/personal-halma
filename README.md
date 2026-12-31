@@ -316,7 +316,7 @@ it can find games, but cannot prove that there are none
 |---|---|
 | `-s` | Blue may only slide if the piece starts in the blue base or ends in the red base. Blue may not slide at all while every one of the four groups of squares described below `-b` has enough blue pieces for the red base. |
 | `-j` | Blue may only jump if the piece starts in the blue base or ends in the red base |
-| `-u` | Red may only move forward, towards the blue corner. Red may move freely inside the blue base. |
+| `-u` | Red may only move forward, towards the blue corner. Red may move freely inside the blue base |
 | `-z` | A red piece that has reached the blue base may not leave it |
 | `-Z` | A blue piece that has reached the red base may not leave it |
 | `-w n` | A red piece that lands outside both bases must be at most `n` squares from the corridor; see below. A smaller `n` is stricter. |
@@ -340,7 +340,7 @@ from the red base. There is no restriction while no chain of jumps leads from th
 blue base to the red base.
 
 Only `-P` and `-C` restrict turns that leave the board unchanged. The other options
-always allow a pass.
+always allow a pass
 
 About `-b`: a jump always moves a piece by two squares, so it never changes
 whether the piece is in an odd or even column, or in an odd or even row. This
