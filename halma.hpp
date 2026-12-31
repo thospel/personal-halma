@@ -1312,8 +1312,9 @@ class ArmySetSparse {
         return 1;
     }
     inline ArmyId insert(ArmyPos const& army, uint64_t hash, atomic<ArmyId>& last_id, Statistics& stats) HOT ALWAYS_INLINE;
-    inline ArmyId find(ArmySet const& army_set, Army const& army, uint64_t hash) const PURE COLD;
-    inline ArmyId find(ArmySet const& army_set, ArmyPos const& army, uint64_t hash) const PURE COLD;
+    // AnyArmy is Army or ArmyPos
+    template<class AnyArmy>
+    inline ArmyId find(ArmySet const& army_set, AnyArmy const& army, uint64_t hash) const PURE COLD;
 
     void print(ostream& os, bool show_boards = true, Coord const* armies = nullptr) const;
 
@@ -1471,8 +1472,9 @@ class ArmySet {
 
     inline ArmyId insert(ArmyPos const& army, ArmyId hash, Statistics& stats) HOT ALWAYS_INLINE;
     inline ArmyId insert(ArmyPos const& army, Statistics& stats) HOT ALWAYS_INLINE;
-    ArmyId find(Army    const& army) const PURE COLD;
-    ArmyId find(ArmyPos const& army) const PURE COLD;
+    // AnyArmy is Army or ArmyPos
+    template<class AnyArmy>
+    ArmyId find(AnyArmy const& army) const PURE COLD;
 
     void drop_hash();
     void convert_hash();
@@ -1706,11 +1708,10 @@ class BoardSubsetBase {
     // The first value
     ArmyId example(ArmyId& symmetry) const COLD;
     ArmyId random_example(ArmyId& symmetry) const COLD;
+    bool find(ArmyId red_id, int symmetry) const PURE;
     void print(ostream& os) const;
     void print() const { print(cout); }
   protected:
-    bool _find(ArmyId red_id, int symmetry) const PURE;
-
     uint8_t* data_;
     // Number of values in the coded list
     ArmyId left_;
@@ -1738,7 +1739,6 @@ class BoardSubsetBlue: public BoardSubsetBase {
         added_ += nr;
         return dropped;
     }
-    bool find(ArmyId red_id, int symmetry) const PURE { return _find(red_id, symmetry); }
     // Code the added values, drop duplicates and free the memory that is not used.
     // Returns how many duplicates were dropped
     ArmyId compress() { return merge(0); }
@@ -1782,25 +1782,9 @@ class BoardSubsetRed: public BoardSubsetBase {
     inline void destroy() { if (data_) demallocate(data_, coded_); }
     ArmyId size() const PURE { return left_; }
     bool empty() const PURE { return size() == 0; }
-    inline bool _insert(ArmyId red_id, int symmetry) {
-        if (CHECK) {
-            if (UNLIKELY(red_id <= 0))
-                throw_logic("red_id <= 0");
-            if (UNLIKELY(red_id >= ARMYID_HIGHBIT))
-                throw_logic("red_id is too large");
-        }
-        ArmyId value = join(red_id, symmetry < 0);
-        return _insert(value);
-    }
-    bool _find(ArmyId red_id, int symmetry) const PURE {
-        return BoardSubsetBase::_find(red_id, symmetry);
-    }
     // Change an offset in a file to an address
     inline void map(BoardSetRed const& set);
     size_t memory_report() const { return coded_; }
-
-  private:
-    bool _insert(ArmyId red_value);
 };
 
 class BoardSubsetRedBuilder {
@@ -1913,8 +1897,37 @@ class BoardSetBase {
     bool const keep_;
 };
 
+// What the sets of boards after a blue and after a red move have in common.
+// BoardSet is the class of the set itself
+template<class BoardSet>
+class BoardSetCommon: public BoardSetBase {
+  public:
+    using BoardSetBase::BoardSetBase;
+
+    // Must be called on an empty set
+    void insert(Board const& board, ArmySet& armies_blue, ArmySet& armies_red) COLD;
+    bool find(Board const& board, ArmySet const& armies_blue, ArmySet const& armies_red) const PURE COLD;
+    bool find(ArmyId blue_id, ArmyId red_id, int symmetry) const PURE {
+        if (CHECK) {
+            if (UNLIKELY(blue_id <= 0))
+                throw_logic("blue_id <= 0");
+            if (UNLIKELY(blue_id >= ARMYID_HIGHBIT))
+                throw_logic("blue_id is too large");
+        }
+        if (blue_id >= top_) return false;
+        return board_set().readable(blue_id).find(red_id, symmetry);
+    }
+    NOINLINE Board example(ArmySet const& opponent_armies, ArmySet const& moved_armies, bool blue_moved) const PURE COLD;
+    NOINLINE Board random_example(ArmySet const& opponent_armies, ArmySet const& moved_armies, bool blue_moved) const PURE COLD;
+
+  private:
+    inline BoardSet&       board_set()       PURE { return static_cast<BoardSet&>(*this); }
+    inline BoardSet const& board_set() const PURE { return static_cast<BoardSet const&>(*this); }
+};
+
 // Boards after a blue move
-class BoardSetBlue: public BoardSetBase {
+class BoardSetBlue: public BoardSetCommon<BoardSetBlue> {
+    friend class BoardSetCommon<BoardSetBlue>;
     friend class BoardSubsetBlueRef;
   public:
     explicit BoardSetBlue(bool keep = false);
@@ -1933,20 +1946,6 @@ class BoardSetBlue: public BoardSetBase {
 
     // Add red values for one blue army
     NOINLINE void append(ArmyId blue_id, ArmyId const* values, ArmyId nr) HOT;
-    void insert(Board const& board, ArmySet& armies_blue, ArmySet& armies_red) COLD;
-    bool find(ArmyId blue_id, ArmyId red_id, int symmetry) const PURE {
-        if (CHECK) {
-            if (UNLIKELY(blue_id <= 0))
-                throw_logic("blue_id <= 0");
-            if (UNLIKELY(blue_id >= ARMYID_HIGHBIT))
-                throw_logic("blue_id is too large");
-        }
-        if (blue_id >= top_) return false;
-        return cat(blue_id).find(red_id, symmetry);
-    }
-    bool find(Board const& board, ArmySet const& armies_blue, ArmySet const& armies_red) const PURE COLD;
-    NOINLINE Board example(ArmySet const& opponent_armies, ArmySet const& moved_armies, bool blue_moved) const PURE COLD;
-    NOINLINE Board random_example(ArmySet const& opponent_armies, ArmySet const& moved_armies, bool blue_moved) const PURE COLD;
     void compress() { for (auto& subset: *this) down_size(subset.compress()); }
     void print(ostream& os) const;
     size_t memory_report(ostream& os, string const& prefix="") const COLD;
@@ -1966,6 +1965,11 @@ class BoardSetBlue: public BoardSetBase {
     }
     BoardSubsetBlue* begin() PURE { return &at(from()); }
     BoardSubsetBlue* end()   PURE { return &at(top_); }
+
+    // The boards with the given blue army
+    inline BoardSubsetBlue const& readable(ArmyId blue_id) const PURE { return cat(blue_id); }
+    // Make this set consist of one board
+    void set_board(ArmyId blue_id, ArmyId red_id, int symmetry) COLD;
 
     void compress(atomic<ArmyId>& next);
     // Update the memory statistics after a change of the number of subsets in use
@@ -2037,7 +2041,8 @@ class BoardSetBlueBuilder {
 };
 
 // Boards after a red move
-class BoardSetRed: public BoardSetBase {
+class BoardSetRed: public BoardSetCommon<BoardSetRed> {
+    friend class BoardSetCommon<BoardSetRed>;
     friend class BoardSubsetRedRef;
   public:
     static ArmyId const INITIAL_SIZE = 32;
@@ -2055,6 +2060,7 @@ class BoardSetRed: public BoardSetBase {
     inline BoardSubsetRed const& at(ArmyId id) const PURE { return cat(id); }
     BoardSubsetRed const* begin() const PURE;
     inline BoardSubsetRed const* end()   const PURE { return &cat(top_); }
+    using BoardSetCommon::insert;
     // Used while backtracking
     void grow(ArmyId size) COLD;
     inline void insert(ArmyId blue_id, BoardSubsetRedBuilder& builder, Statistics& stats) ALWAYS_INLINE HOT {
@@ -2073,20 +2079,6 @@ class BoardSetRed: public BoardSetBase {
         at(blue_id) = subset_red;
         size_ += subset_red.size();
     }
-    void insert(Board const& board, ArmySet& armies_blue, ArmySet& armies_red) COLD;
-    bool find(Board const& board, ArmySet const& armies_blue, ArmySet const& armies_red) const PURE COLD;
-    bool _find(ArmyId blue_id, ArmyId red_id, int symmetry) const PURE {
-        if (CHECK) {
-            if (UNLIKELY(blue_id <= 0))
-                throw_logic("blue_id <= 0");
-            if (UNLIKELY(blue_id >= ARMYID_HIGHBIT))
-                throw_logic("blue_id is too large");
-        }
-        if (blue_id >= top_) return false;
-        return cat(blue_id)._find(red_id, symmetry);
-    }
-    NOINLINE Board example(ArmySet const& opponent_armies, ArmySet const& moved_armies, bool blue_moved) const PURE;
-    NOINLINE Board random_example(ArmySet const& opponent_armies, ArmySet const& moved_armies, bool blue_moved) const PURE;
     // The red values of the largest subset
     vector<ArmyId> largest() const COLD;
     size_t memory_report(ostream& os, string const& prefix="") const COLD;
@@ -2094,8 +2086,14 @@ class BoardSetRed: public BoardSetBase {
 
   private:
     NOINLINE void resize() RESTRICT;
-    // Inefficient for core use, only meant for simple initialization
-    bool _insert(ArmyId blue_id, ArmyId red_id, int symmetry);
+    // The boards with the given blue army. Their list of red values is in memory
+    BoardSubsetRed readable(ArmyId blue_id) const PURE {
+        BoardSubsetRed subset = cat(blue_id);
+        if (red_file && !subset.empty()) subset.map(*this);
+        return subset;
+    }
+    // Make this set consist of one board
+    void set_board(ArmyId blue_id, ArmyId red_id, int symmetry) COLD;
     inline BoardSubsetRed& at(ArmyId id) PURE {
         return static_cast<BoardSubsetRed&>(subsets_[id]);
     }
