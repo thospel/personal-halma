@@ -1085,7 +1085,9 @@ class ArmySetDense {
     int    memory_flags_;
 };
 
-class alignas(char) Element {
+// Elements are stored one after the other in blocks of bytes, so an Element can
+// start at any address
+class Element {
   public:
     static size_t SIZE;
 
@@ -1114,7 +1116,7 @@ class alignas(char) Element {
     Coord*       end()         PURE { return &coord_[ARMY]; }
     Coord const* end()   const PURE { return &coord_[ARMY]; }
   private:
-    ArmyId id_;
+    ArmyId id_ __attribute__((packed));
     Coord  coord_[0];
 };
 
