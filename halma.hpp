@@ -2729,7 +2729,7 @@ class PosSet {
     }
 
     // All positions with x and y swapped
-    PosSet mirror() const {
+    inline PosSet mirror() const {
         PosSet result;
         for (uint i=0; i<4; ++i) {
             // Parts 1 and 2 change places
