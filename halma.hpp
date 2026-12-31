@@ -2765,6 +2765,12 @@ class PosSet {
         for (uint i=0; i<NR; ++i) vectors_[i] = set.vectors_[i];
         return *this;
     }
+    // The positions of the set that have parity p
+    inline PosSet with_parity(uint p) const {
+        PosSet result;
+        result.vectors_[p / (4/NR)][p % (4/NR)] = parts(p);
+        return result;
+    }
     // The set with only pos
     explicit inline PosSet(Coord const pos) {
         Vector const all = Vector{} + bit(pos);
@@ -3111,6 +3117,30 @@ struct Reason {
     }
 };
 
+// The ways in which the soldiers of a blue army can enter the red base if every
+// remaining blue move must take a soldier from outside the red base onto it.
+//
+// Each soldier outside the red base then makes exactly one move. At the end the
+// blue army must have the same number of soldiers of each parity as the red base
+// has positions. Jumps keep the parity of a soldier, so a soldier can only change
+// parity by a slide onto the red base, which is only possible from the red edge.
+// A soldier on the red edge can therefore only make a move if slides of the other
+// soldiers on the red edge can repair all parities that are still wrong after it.
+// All other soldiers can only jump.
+//
+// This holds for every way to finish the game, so it stays valid for the soldiers
+// that are still outside after some of the others entered the red base.
+struct Enter {
+    void set(PosSet const& blue);
+
+    // Soldiers that may enter with jumps
+    PosSet jump;
+    // Soldiers that may enter with a slide
+    PosSet slide;
+    // Soldiers that may enter with a slide to a position with the given parity
+    array<PosSet, 4> slide_to;
+};
+
 // The most recently used reasons for one blue army with or without a spare move
 // (see NextEntry)
 class Reasons {
@@ -3119,6 +3149,8 @@ class Reasons {
     //   id: a number that is different for each call
     void start(PosSet const& blue, bool spare_move, uint64_t id) COLD;
     PosSet const& blue() const { return blue_; }
+    // Only valid without a spare move
+    Enter const& enter() const { return enter_; }
     bool spare_move() const { return spare_move_; }
 
     // A number for the blue army after a move of one soldier. A soldier that enters
@@ -3189,6 +3221,7 @@ class Reasons {
     void to_front(uint i);
 
     PosSet blue_;
+    Enter enter_;
     bool spare_move_;
     uint64_t id_;
     // The lines of the blue soldiers
@@ -3405,7 +3438,23 @@ class NextEntry {
     // Restrict goal.targets such that a blue soldier can enter after the red move.
     // Returns true if a blue soldier can also enter without that move.
     //   blue:     positions a blue soldier cannot use
-    bool allow_entry(Goal& goal, PosSet const& outside, PosSet const& blue, Jumpees const& jumpees) const;
+    bool allow_entry(Goal& goal, Enter const& enter, PosSet const& outside, PosSet const& blue, Jumpees const& jumpees) const;
+
+    // Each thread remembers 2^ENTER_BITS results of find_enter()
+    static uint const ENTER_BITS = 12;
+    // How the soldiers of this blue army can enter the red base. The result is only
+    // valid until the next call
+    static Enter const& find_enter(PosSet const& blue);
+    // The soldiers that can slide onto one of the holes in the red base
+    inline PosSet slides_onto(Enter const& enter, PosSet const& holes) const;
+    PosSet find_slides_onto(Enter const& enter, PosSet const& holes) const;
+    // The soldiers that can enter the red base with the next blue move
+    // The result can include soldiers that are already on the red base
+    //   sources: the holes in the red base and all positions from which they can be
+    //            reached by jumps
+    inline PosSet able_to_enter(Enter const& enter, PosSet const& sources, PosSet const& holes, Jumpees const& jumpees) const;
+    // The holes in the red base this soldier can reach with the next blue move
+    inline PosSet entry_holes(Enter const& enter, PosSet const& soldier, PosSet const& holes, Jumpees const& jumpees, PosSet const& empty) const;
 
     // Test if red can still provide the jumpees in time. Every remaining blue move
     // must take a blue soldier from outside the red base onto it, and each red move
@@ -3415,7 +3464,7 @@ class NextEntry {
     //   red:       all positions where a red soldier may be
     //   nr:        number of blue soldiers outside the red base
     //   red_moves: number of red moves before the next blue move (0 or 1)
-    bool jumpees_in_time(PosSet const& blue, PosSet const& red, uint nr, uint red_moves) const;
+    bool jumpees_in_time(Enter const& enter, PosSet const& blue, PosSet const& red, uint nr, uint red_moves) const;
 
     // Test if the game can still be won in time when red or blue is to move.
     //   nr:          number of blue soldiers outside the red base
@@ -3439,7 +3488,7 @@ class NextEntry {
     //   budget: number of positions that may still be looked at. If there are no
     //           more the result is true
     bool red_possible (PosSet const& blue, RedArmies const& red, Goal goal, uint nr, int depth, uint& budget) const;
-    bool blue_possible(PosSet const& blue, RedArmies const& red,            uint nr, int depth, uint& budget) const;
+    bool blue_possible(Enter const& enter, PosSet const& blue, RedArmies const& red, uint nr, int depth, uint& budget) const;
     bool spare_possible(PosSet const& blue, RedArmies const& red,           uint nr, int depth, uint& budget) const;
     // blue_possible() or spare_possible() for the blue army of these reasons
     bool blue_possible(Reasons const& reasons, RedArmies const& red,        uint nr, int depth, uint& budget) const;
