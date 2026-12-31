@@ -2488,7 +2488,7 @@ class Tables {
     // filled is the set of red base positions (as red_bit() values) that
     // already contain a blue soldier that will never move again.
     // Returns true if some other position on the red base cannot be reached
-    // anymore from outside the red base, not even with ideal jumpees.
+    // anymore from outside the red base, not even with ideal jumpees
     inline bool red_base_blocked(uint32_t filled) const PURE;
     inline uint8_t deepness(Coord const pos) const FUNCTIONAL {
         return deepness_[pos];
