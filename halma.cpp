@@ -677,14 +677,74 @@ ArmyId BoardSubsetBlue::make_room(ArmyId nr) {
     return merge(max(nr, MIN_ADDED));
 }
 
+// Sort the red values that were added to a blue list. Some duplicates are dropped.
+// Returns the begin and end of the result, which is in the given memory or in memory
+// that stays valid until the next call by the same thread.
+// The values that one blue move adds are in ascending order, except that the values of
+// a red army and its mirror image can be swapped. So there are usually a few long
+// ascending runs, and these are merged in pairs until one is left
+static pair<ArmyId const*, ArmyId const*> sort_runs(ArmyId* begin, ArmyId* end) {
+    // Use a normal sort if the average run is shorter than this
+    size_t const MIN_RUN = 16;
+    static thread_local vector<ArmyId> work;
+    // The end of each run
+    static thread_local vector<ArmyId const*> ends;
+
+    ends.clear();
+    ArmyId const* run = begin;
+    for (ArmyId* ptr = begin+1; ptr < end; ++ptr) {
+        if (ptr[-1] <= ptr[0]) continue;
+        // The values of a red army and its mirror image only differ in the lowest bit
+        if ((ptr[-1] ^ ptr[0]) == 1 && (ptr-1 == run || ptr[-2] <= ptr[0]))
+            std::swap(ptr[-1], ptr[0]);
+        else {
+            ends.push_back(ptr);
+            run = ptr;
+        }
+    }
+    ends.push_back(end);
+
+    size_t const nr = end - begin;
+    if (ends.size() * MIN_RUN > nr) {
+        lib_sort(begin, end);
+        return {begin, end};
+    }
+
+    if (ends.size() > 1 && work.size() < nr) work.resize(nr + nr / 2);
+    ArmyId* source = begin;
+    ArmyId* target = work.data();
+    while (ends.size() > 1) {
+        ArmyId const* from1 = source;
+        ArmyId* to = target;
+        size_t nr_runs = 0;
+        for (size_t i = 0; i < ends.size(); i += 2) {
+            ArmyId const* const end1 = ends[i];
+            ArmyId const* from2 = end1;
+            ArmyId const* const end2 = i+1 < ends.size() ? ends[i+1] : end1;
+            while (from1 < end1 && from2 < end2) {
+                ArmyId const value1 = *from1;
+                ArmyId const value2 = *from2;
+                *to++ = min(value1, value2);
+                from1 += value1 <= value2;
+                from2 += value2 <= value1;
+            }
+            to = std::copy(from1, end1, to);
+            to = std::copy(from2, end2, to);
+            from1 = end2;
+            ends[nr_runs++] = to;
+        }
+        ends.resize(nr_runs);
+        std::swap(source, target);
+    }
+    return {source, ends[0]};
+}
+
 ArmyId BoardSubsetBlue::merge(ArmyId room) {
     static thread_local vector<uint8_t> work;
 
     ArmyId const old_size = size();
     if (added_) {
-        ArmyId const* from = added();
-        ArmyId const* const end = from + added_;
-        lib_sort(added(), added() + added_);
+        auto [from, end] = sort_runs(added(), added() + added_);
 
         size_t const max_bytes = coded_ + added_ * MAX_BYTES;
         if (work.size() < max_bytes) work.resize(max_bytes + max_bytes / 2);
