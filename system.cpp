@@ -745,22 +745,6 @@ void Write(Fd fd, void const* buffer, size_t size, std::string const& filename) 
     }
 }
 
-void Read(Fd fd, void* buffer, size_t offset, size_t size, std::string const& filename) {
-    while (true) {
-        auto rc = pread(fd, buffer, size, offset);
-        if (rc > 0) {
-            size -= rc;
-            if (size == 0) return;
-            logger << "Partial read " << rc << " bytes" << std::endl;
-            buffer = static_cast<char*>(buffer) + rc;
-            offset += rc;
-        } else if (rc == 0)
-            throw_logic("Unexpected EOF while reading from '" + filename + "'");
-        else if (errno != EINTR && errno != EWOULDBLOCK && errno != EAGAIN)
-            throw_errno("Could not read " + std::to_string(size) + "bytes from '" + filename + "'");
-    }
-}
-
 void init_system() {
     tzset();
 

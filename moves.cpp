@@ -992,7 +992,6 @@ StatisticsE ALL_NAME(
     stats.armyset_untry(moved_armies.size());
     stats.boardset_untry(boards_to.size());
 
-    boards_from.pre_read();
 #if BLUE_TO_MOVE
     // Each blue army in boards_to is an army in moving_armies after one move
     boards_to.pre_write(stats.nr_threads(), moved_armies.size() +
@@ -1028,7 +1027,6 @@ StatisticsE ALL_NAME(
                       boards_from, boards_to);
 
     boards_to.post_write();
-    boards_from.post_read();
 
     stats.overflow(moved_armies.overflow_max());
     stats.armyset_size(moved_armies.size());
