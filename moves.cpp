@@ -993,7 +993,13 @@ StatisticsE ALL_NAME(
     stats.boardset_untry(boards_to.size());
 
     boards_from.pre_read();
+#if BLUE_TO_MOVE
+    // Each blue army in boards_to is an army in moving_armies after one move
+    boards_to.pre_write(stats.nr_threads(), moved_armies.size() +
+                        moving_armies.size() * static_cast<size_t>(ARMY * MAX_TARGETS));
+#else  // BLUE_TO_MOVE
     boards_to.pre_write(stats.nr_threads());
+#endif // BLUE_TO_MOVE
     vector<future<Statistics>> results;
 
     for (uint i=1; i < stats.nr_threads(); ++i)

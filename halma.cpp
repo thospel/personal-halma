@@ -886,22 +886,37 @@ void BoardSetBase::clear() {
 }
 
 BoardSetBlue::BoardSetBlue(bool keep) :
-    BoardSetBase{keep},
-    subsets_{static_cast<BoardSubsetBlue*>(_reserve(MAX_SUBSETS * sizeof(BoardSubsetBlue)))} {
+    BoardSetBase{keep} {
 }
 
 BoardSetBlue::~BoardSetBlue() {
     for (auto& subset: *this)
         subset.destroy();
+    unreserve();
+}
+
+void BoardSetBlue::unreserve() {
+    if (reserved_ == 0) return;
     count_memory(0);
-    _unreserve(subsets_, MAX_SUBSETS * sizeof(BoardSubsetBlue));
+    _unreserve(subsets_, reserved_);
+    subsets_ = nullptr;
+    reserved_ = 0;
+}
+
+void BoardSetBlue::pre_write(uint nr_threads, size_t max_id) {
+    if (reserved_) throw_logic("BoardSetBlue is not empty");
+    nr_threads_ = nr_threads;
+    // Id 0 is not used
+    size_t const nr_subsets = min(max_id+1, static_cast<size_t>(MAX_SUBSETS));
+    size_t const length = PAGE_ROUND(nr_subsets * sizeof(BoardSubsetBlue));
+    subsets_ = static_cast<BoardSubsetBlue*>(_reserve(length));
+    reserved_ = length;
 }
 
 void BoardSetBlue::clear() {
     for (auto& subset: *this)
         subset.destroy();
-    _discard(subsets_, top_ * sizeof(BoardSubsetBlue));
-    count_memory(0);
+    unreserve();
     BoardSetBase::clear();
 }
 
@@ -961,6 +976,12 @@ void BoardSetBlue::post_write() {
         results.emplace_back(async(launch::async, [this, &next] { compress(next); }));
     compress(next);
     for (auto& result: results) result.get();
+
+    size_t const used = PAGE_ROUND(top_ * sizeof(BoardSubsetBlue));
+    if (used < reserved_) {
+        _unreserve(reinterpret_cast<char*>(subsets_) + used, reserved_ - used);
+        reserved_ = used;
+    }
 }
 
 void BoardSetBlue::print(ostream& os) const {
@@ -4230,7 +4251,7 @@ void BoardSetBlue::insert(Board const& board, ArmySet& armies_blue, ArmySet& arm
 
     int symmetry = blue_symmetry * red_symmetry;
 
-    pre_write(1);
+    pre_write(1, blue_id);
     ArmyId const red_value = BoardSubsetBase::join(red_id, symmetry < 0);
     append(blue_id, &red_value, 1);
     post_write();

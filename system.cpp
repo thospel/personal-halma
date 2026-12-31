@@ -489,13 +489,6 @@ void _unreserve(void* ptr, size_t length) {
     unused_reserve_ -= length;
 }
 
-// Give the memory back to the system but keep the addresses. The range is zero
-// when it is used again
-void _discard(void* ptr, size_t length) {
-    if (madvise(ptr, PAGE_ROUND(length), MADV_DONTNEED))
-        throw_errno("Could not discard " + std::to_string(length) + " bytes");
-}
-
 // The part of a reserved range that is in use grew by length bytes, or shrunk if
 // length is negative. Only used for the memory statistics
 void _use_reserve(ssize_t length) {
