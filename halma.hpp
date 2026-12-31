@@ -1999,8 +1999,9 @@ class BoardSetBlue: public BoardSetBase {
   public:
     explicit BoardSetBlue(bool keep = false);
     ~BoardSetBlue();
-    inline void pre_write(uint n) { nr_threads_ = n; }
-    // Drop all duplicates
+    // Must be called on an empty set. Blue ids can be up to max_id
+    void pre_write(uint nr_threads, size_t max_id);
+    // Drop all duplicates and give the addresses that were not used back
     void post_write();
     inline void pre_read() { }
     inline void post_read() {}
@@ -2033,8 +2034,7 @@ class BoardSetBlue: public BoardSetBase {
     size_t memory_report(ostream& os, string const& prefix="") const COLD;
 
   private:
-    // Upper limit for the number of blue armies. Only determines how many addresses
-    // are reserved
+    // Never reserve addresses for more subsets than this
     static ArmyId const MAX_SUBSETS = static_cast<ArmyId>(1) << 28;
     static uint const NR_LOCKS = 256;
 
@@ -2053,12 +2053,17 @@ class BoardSetBlue: public BoardSetBase {
     // Update the memory statistics after a change of the number of subsets in use
     void count_memory(ArmyId subsets);
 
-    // Reserved addresses for MAX_SUBSETS subsets, so subsets never move. A blue id
-    // is an index
-    BoardSubsetBlue* const subsets_;
+    // Give all addresses back
+    void unreserve();
+
+    // Addresses are reserved for all subsets that can be needed, so subsets never
+    // move while threads add boards. A blue id is an index
+    BoardSubsetBlue* subsets_ = nullptr;
     // Number of subsets in the memory statistics
     ArmyId counted_ = 0;
     uint nr_threads_ = 1;
+    // Number of bytes of addresses at subsets_
+    size_t reserved_ = 0;
     // Protects each subset whose blue id has the same remainder modulo NR_LOCKS
     array<Lock, NR_LOCKS> locks_;
 };

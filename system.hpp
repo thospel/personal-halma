@@ -228,7 +228,6 @@ void* _fd_mmap(Fd fd, size_t length);
 void _fd_munmap(void *ptr, size_t length);
 void* _reserve(size_t length) RETURNS_NONNULL WARN_UNUSED;
 void _unreserve(void* ptr, size_t length);
-void _discard(void* ptr, size_t length);
 void _use_reserve(ssize_t length);
 void _mlock(void* ptr, size_t length);
 void _munlock(void* ptr, size_t length);
