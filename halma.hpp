@@ -2650,7 +2650,7 @@ extern Tables tables;
 // Set of board positions.
 // A jump changes x and y by 0 or 2, so it never changes whether x and y are odd.
 // This splits the 16x16 area in 4 parts of 8x8 positions with no jumps between
-// them. Each part is a 64 bit integer in which a jump is just a shift.
+// them. Each part is a 64 bit integer in which a jump is just a shift
 //   Position (x,y) is bit y/2*8 + x/2 of part y%2*2 + x%2
 //
 // Without AVX2 there are no 32 byte integer instructions and gcc replaces them
@@ -3198,14 +3198,14 @@ class ReasonCache {
 // Looks a few moves ahead when every remaining blue move must take a blue
 // soldier from outside the red base onto it. In that case a red move is only of
 // use if it provides a jumpee that is needed right now and if some blue soldier
-// can enter the red base on the next move. There are very few such red moves.
+// can enter the red base on the next move. There are very few such red moves
 //
 // Blue has a spare move if exactly one of the remaining blue moves does not have
 // to take a soldier from outside the red base onto it. After that move every
 // remaining blue move must do so.
 //
 // If a test returns false the game cannot be won in time. If it returns true
-// nothing is known.
+// nothing is known
 class NextEntry {
     // Number of moves to look ahead after the next one: DEPTH_RED if red makes the
     // next move, DEPTH_BLUE if blue does. After a blue move it does not pay to look
@@ -3353,7 +3353,7 @@ class NextEntry {
     //   missing:  the lines the soldiers in outside need and that have no jumpee
     Goal goal(uint64_t blue_key, PosSet const& outside, Lines missing, PosSet const& empty) const;
     // Restrict goal.targets such that a blue soldier can enter after the red move.
-    // Returns true if a blue soldier can also enter without that move.
+    // Returns true if a blue soldier can also enter without that move
     //   blue:     positions a blue soldier cannot use
     bool allow_entry(Goal& goal, Enter const& enter, PosSet const& outside, PosSet const& blue, Jumpees const& jumpees) const;
     // Restrict goal.targets such that a blue soldier can enter after the red move,
@@ -3403,7 +3403,7 @@ class NextEntry {
     //   red_moves: number of red moves before the next blue move (0 or 1)
     bool jumpees_in_time(Enter const& enter, PosSet const& blue, PosSet const& red, uint nr, uint red_moves) const;
 
-    // Test if the game can still be won in time when red or blue is to move.
+    // Test if the game can still be won in time when red or blue is to move
     //   nr:          number of blue soldiers outside the red base
     //   red_on_base: number of red soldiers on the red base
     //   work:        what the thread needs during the look-ahead
