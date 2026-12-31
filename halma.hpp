@@ -3421,7 +3421,7 @@ class NextEntry {
 
     // The same tests for a set of red armies. They return true if they would
     // return true for any of these armies. They can also return true if that is
-    // not the case.
+    // not the case
     //   budget: number of positions that may still be looked at. If there are no
     //           more the result is true
     bool red_possible (PosSet const& blue, RedArmies const& red, Goal goal, uint nr, int depth, uint& budget) const;
@@ -3465,7 +3465,7 @@ class NextEntry {
     void extend(SpareAnswers const& answers, PosSet& red, Coord const* begin, Coord const* end) const COLD;
 
     // Blue is to move and cannot win against red. Remember that, and look for the
-    // reason if that is worth it.
+    // reason if that is worth it
     //   nr_positions: number of positions looked at to find out
     void failed(Reasons& reasons, PosSet const& red, uint nr, uint64_t nr_positions) const;
     // Make red as large as possible while blue_possible() stays false. Tries the
