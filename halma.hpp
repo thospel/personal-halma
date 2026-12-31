@@ -2706,7 +2706,7 @@ class PosSet {
             __builtin_popcountll(parts(0)) + __builtin_popcountll(parts(1)) +
             __builtin_popcountll(parts(2)) + __builtin_popcountll(parts(3));
     }
-    uint64_t hash() const {
+    inline uint64_t hash() const {
         uint64_t hash = 0;
         for (uint i=0; i<4; ++i) {
             hash = (hash ^ parts(i)) * UINT64_C(0x9e3779b97f4a7c15);
@@ -3217,7 +3217,7 @@ class NextEntry {
 
     // A position from which many red moves are tried
     struct Source {
-        Source() {}
+        inline Source() {}
         Source(Army const& blue, Army const& red, bool spare_move) HOT;
 
         PosSet blue, red;
