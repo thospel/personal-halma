@@ -2873,9 +2873,12 @@ PosSet Jumpees::reachable(PosSet set, PosSet const& land) const {
         PosSet::Vector v = set.vectors_[i];
         if (PosSet::NR > 1 && PosSet::empty(v)) continue;
         while (true) {
-            PosSet::Vector const added = jumps(v, i) & land.vectors_[i] & ~v;
+            // Take two jumps for each test, since the end of the loop is hard to
+            // predict for the processor
+            PosSet::Vector const once  = v | (jumps(v, i) & land.vectors_[i]);
+            PosSet::Vector const added = jumps(once, i) & land.vectors_[i] & ~once;
+            v = once | added;
             if (PosSet::empty(added)) break;
-            v |= added;
         }
         set.vectors_[i] = v;
     }
