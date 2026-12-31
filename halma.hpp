@@ -380,7 +380,7 @@ class Coord {
     }
 
     void svg(ostream& os, Color color, uint scale) const;
-    value_type _pos() const PURE { return pos_; }
+    inline value_type _pos() const PURE { return pos_; }
   private:
     explicit inline Coord(value_type pos): pos_{pos} {}
 
@@ -421,7 +421,7 @@ class Coords {
     inline Coord current() {
         return Coord{static_cast<Coord::value_type>(coords_)};
     }
-    void next() { coords_ >>= 8; }
+    inline void next() { coords_ >>= 8; }
     void set(Offsets& targets) {
         coords_ = 0;
         for (int i=7; i>=0; --i)
@@ -443,6 +443,9 @@ inline uint64_t army_hash(Coord const* base) {
                           sizeof(*base) * ARMY,
                           SEED);
 }
+// The same as army_hash() for code outside the search, where inlining does not matter.
+// The compiler gives a warning if it does not inline army_hash()
+NOINLINE uint64_t army_hash_noinline(Coord const* base) PURE;
 
 using ArmyId = uint32_t;
 ArmyId const SYMMETRIC = 1;
@@ -490,7 +493,7 @@ class alignas(Align) Army {
     inline Coord const* begin() const FUNCTIONAL { return &army_[0]; }
     inline Coord const* end  () const FUNCTIONAL { return &army_[ARMY]; }
 
-    friend bool operator==(Army const& l, Army const& r) {
+    friend inline bool operator==(Army const& l, Army const& r) {
         Coord const* lb = l.begin();
         Coord const* rb = r.begin();
         if (DO_ALIGN) {
@@ -577,7 +580,7 @@ class alignas(Align) ArmyPos {
     static uint const POS_PADDING = ALIGNSIZE - SIZE_POS % ALIGNSIZE;
 
   public:
-    ArmyPos() {
+    inline ArmyPos() {
         pos_ = 0;
         at(-1) = Coord::MIN();
         if (!DO_ALIGN) at(ARMY) = Coord::MAX();
@@ -609,7 +612,10 @@ class alignas(Align) ArmyPos {
         pos_  = pos;
         _copy(army);
     }
-    void store(Coord const val) {
+    // The same as store() for code outside the search, where inlining does not matter.
+    // The compiler gives a warning if it does not inline store()
+    NOINLINE void store_noinline(Coord const val);
+    inline void store(Coord const val) {
         if (val > at(pos_+1)) {
             do {
                 at(pos_) = at(pos_+1);
@@ -692,7 +698,7 @@ class ArmyZ {
 class ArmyZconst {
   public:
     explicit inline ArmyZconst(Coord const& base): base_{base} {}
-    Coord const* begin() const PURE { return &base_; };
+    inline Coord const* begin() const PURE { return &base_; };
     Coord const* end()   const PURE { return &base_ + ARMY; };
     inline uint64_t hash() const PURE {
         return army_hash(begin());
@@ -728,15 +734,15 @@ class BoardTable {
     using iterator       = typename Array::iterator;
     using const_iterator = typename Array::const_iterator;
 
-    T&       operator[](Coord const pos)       PURE { return data_[pos._pos()];}
-    T const& operator[](Coord const pos) const PURE { return data_[pos._pos()];}
+    inline T&       operator[](Coord const pos)       PURE { return data_[pos._pos()];}
+    inline T const& operator[](Coord const pos) const PURE { return data_[pos._pos()];}
     inline iterator begin() { return data_.begin(); }
     inline const_iterator begin()  const { return data_.begin(); }
     inline const_iterator cbegin() const { return data_.begin(); }
     inline iterator end() { return data_.begin() + Y * MAX_X; }
     inline const_iterator end()  const { return data_.begin() + Y * MAX_X; }
     inline const_iterator cend() const { return data_.begin() + Y * MAX_X; }
-    void fill(T value) { std::fill(begin(), end(), value); }
+    inline void fill(T value) { std::fill(begin(), end(), value); }
     void zero() { std::memset(begin(), 0, MAX_X * sizeof(T) * Y); }
     void set(Army const& army, T value) {
         for (auto const pos: army) (*this)[pos] = value;
@@ -761,11 +767,11 @@ int Army::symmetry() const {
 
 class ArmyMapper {
   public:
-    ArmyMapper(Army const& army_symmetric) {
+    inline ArmyMapper(Army const& army_symmetric) {
         for (uint i=0; i<ARMY; ++i)
             mapper_[army_symmetric[i].symmetric()] = i;
     }
-    uint8_t map(Coord const pos) const PURE {
+    inline uint8_t map(Coord const pos) const PURE {
         return mapper_[pos];
     }
   private:
@@ -975,10 +981,10 @@ class Element {
     // Avoid accidents
     Element(Element const&) = delete;
 
-    static Element& element(char* ptr, uint i = 0) {
+    static inline Element& element(char* ptr, uint i = 0) {
         return *reinterpret_cast<Element *>(&ptr[i * SIZE]);
     }
-    static Element const& element(char const* ptr, uint i = 0) {
+    static inline Element const& element(char const* ptr, uint i = 0) {
         return *reinterpret_cast<Element const*>(&ptr[i * SIZE]);
     }
     inline ArmyId id() const PURE { return id_; }
@@ -992,7 +998,7 @@ class Element {
         std::memcpy(coord_, &army[0], ARMY * sizeof(Coord));
     }
 
-    Coord*       begin()       PURE { return &coord_[0]; }
+    inline Coord*       begin()       PURE { return &coord_[0]; }
     Coord const* begin() const PURE { return &coord_[0]; }
     Coord*       end()         PURE { return &coord_[ARMY]; }
     Coord const* end()   const PURE { return &coord_[ARMY]; }
@@ -1047,7 +1053,7 @@ class ArmySetSparse {
         using bitmap_type = uint64_t;
 
         Bitmap() {}
-        Bitmap(bitmap_type bitmap): bitmap_{bitmap} {}
+        inline Bitmap(bitmap_type bitmap): bitmap_{bitmap} {}
         inline uint bits() const PURE {
             return popcount64(bitmap_);
         }
@@ -1095,7 +1101,7 @@ class ArmySetSparse {
     class Group: public Bitmap {
       public:
         DataId& data_id() FUNCTIONAL { return data_id_; };
-        DataId data_id()  const PURE { return data_id_; };
+        inline DataId data_id()  const PURE { return data_id_; };
       protected:
         DataId data_id_;
     };
@@ -1451,7 +1457,7 @@ class ArmySet {
 
     void lock();
     void unlock();
-    ArmyId size() const PURE { return size_; }
+    inline ArmyId size() const PURE { return size_; }
     static inline uint work_units() PURE {
         return ArmySubsets::work_units();
     }
@@ -1521,7 +1527,7 @@ Army::Army(ArmySet const& armies, ArmyId id, ArmyId symmetry):
 
 struct Move {
     Move() {}
-    Move(Coord const from_, Coord const to_): from{from_}, to{to_} {}
+    inline Move(Coord const from_, Coord const to_): from{from_}, to{to_} {}
     Move(Army const& army_from, Army const& army_to);
     Move(Army const& army_from, Army const& army_to, int& diff);
 
@@ -1637,7 +1643,7 @@ using StatisticsList = vector<StatisticsE>;
 
 class BoardSubsetBase {
   public:
-    static ArmyId split(ArmyId value, ArmyId& red_id) {
+    static inline ArmyId split(ArmyId value, ArmyId& red_id) {
         red_id = value >> 1;
         return value & 1;
     }
@@ -1803,8 +1809,8 @@ class BoardSubsetRedBuilder {
 
     BoardSubsetRedBuilder(uint t, size_t allocate = INITIAL_SIZE);
     ~BoardSubsetRedBuilder();
-    size_t allocated() const PURE { return allocated_; }
-    size_t size()      const PURE { return allocated() - (armies_end_ - armies_); }
+    inline size_t allocated() const PURE { return allocated_; }
+    inline size_t size()      const PURE { return allocated() - (armies_end_ - armies_); }
     inline void insert(ArmyId red_id, int symmetry) {
         if (CHECK) {
             if (UNLIKELY(red_id <= 0))
@@ -1861,7 +1867,7 @@ class BoardSetBase {
     explicit BoardSetBase(bool keep);
     // Use only before using as source of make_all_XXX_moves()
     ArmyId subsets() const PURE { return top_ - from(); }
-    size_t size() const PURE { return size_; }
+    inline size_t size() const PURE { return size_; }
     bool empty() const PURE { return size() == 0; }
     ArmyId back_id() const PURE { return top_-1; }
     bool solve(ArmyId solution_id, Move const& last_move, Army const& red) {
@@ -2056,7 +2062,7 @@ class BoardSetRed: public BoardSetCommon<BoardSetRed> {
     void pre_write(uint n);
     void post_write();
     inline uint8_t* map(uint t) const { return builders_[t]->map(); }
-    BoardSubsetRedBuilder& builder() { return *builders_[thread_id()]; }
+    inline BoardSubsetRedBuilder& builder() { return *builders_[thread_id()]; }
     inline BoardSubsetRed const& cat(ArmyId id) const PURE {
         return static_cast<BoardSubsetRed const&>(subsets_[id]);
     }
@@ -2151,15 +2157,15 @@ class BoardSetPairs {
 
 class BoardSubsetRefBase {
   public:
-    ArmyId id() const PURE { return id_; }
+    inline ArmyId id() const PURE { return id_; }
 
     BoardSubsetRefBase(BoardSubsetRefBase const&) = delete;
     BoardSubsetRefBase& operator=(BoardSubsetRefBase const&) = delete;
     void keep() { id_ = 0; }
   protected:
-    static void down_size(BoardSetBase& set, ArmyId size) { set.down_size(size); }
+    static inline void down_size(BoardSetBase& set, ArmyId size) { set.down_size(size); }
 
-    BoardSubsetRefBase(BoardSubsetBase& subset, ArmyId id, bool keep): subset_{subset}, id_{id}, keep_{keep} {}
+    inline BoardSubsetRefBase(BoardSubsetBase& subset, ArmyId id, bool keep): subset_{subset}, id_{id}, keep_{keep} {}
     BoardSubsetBase& subset_;
     ArmyId id_;
     bool const keep_;
@@ -2168,18 +2174,18 @@ class BoardSubsetRefBase {
 class BoardSubsetBlueRef: public BoardSubsetRefBase {
   public:
     ~BoardSubsetBlueRef() { if (id_ && !keep_) _armies().destroy(); }
-    BoardSubsetBlueRef(BoardSetBlue& set, ArmyId id): BoardSubsetRefBase{set.at(id), id, set.keep_} {
+    inline BoardSubsetBlueRef(BoardSetBlue& set, ArmyId id): BoardSubsetRefBase{set.at(id), id, set.keep_} {
     if (id) down_size(set, armies().size());
 }
-    BoardSubsetBlueRef(BoardSetBlue& set): BoardSubsetBlueRef{set, set.next()} {}
-    BoardSubsetBlue const& armies() const PURE {
+    inline BoardSubsetBlueRef(BoardSetBlue& set): BoardSubsetBlueRef{set, set.next()} {}
+    inline BoardSubsetBlue const& armies() const PURE {
         return static_cast<BoardSubsetBlue const&>(subset_);
     }
     inline void compress() {
         _armies().compress();
     }
   private:
-    BoardSubsetBlue& _armies() PURE {
+    inline BoardSubsetBlue& _armies() PURE {
         return static_cast<BoardSubsetBlue&>(subset_);
     }
 };
@@ -2187,18 +2193,18 @@ class BoardSubsetBlueRef: public BoardSubsetRefBase {
 class BoardSubsetRedRef: public BoardSubsetRefBase {
   public:
     ~BoardSubsetRedRef() { if (id_ && !keep_) _armies().destroy(); }
-    BoardSubsetRedRef(BoardSetRed& set, ArmyId id): BoardSubsetRefBase{set.at(id), id, set.keep_} {
+    inline BoardSubsetRedRef(BoardSetRed& set, ArmyId id): BoardSubsetRefBase{set.at(id), id, set.keep_} {
         if (id) {
             down_size(set, armies().size());
             if (red_file) _armies().map(set);
         }
     }
-    BoardSubsetRedRef(BoardSetRed& set): BoardSubsetRedRef{set, set.next()} { }
-    BoardSubsetRed const& armies() const PURE {
+    inline BoardSubsetRedRef(BoardSetRed& set): BoardSubsetRedRef{set, set.next()} { }
+    inline BoardSubsetRed const& armies() const PURE {
         return static_cast<BoardSubsetRed const&>(subset_);
     }
   private:
-    BoardSubsetRed& _armies() PURE {
+    inline BoardSubsetRed& _armies() PURE {
         return static_cast<BoardSubsetRed&>(subset_);
     }
 };
@@ -2418,7 +2424,7 @@ class ThreadData {
         }
         return false;
     }
-    bool is_terminated() {
+    inline bool is_terminated() {
         return UNLIKELY(signal_generation_ & 1);
     }
   private:
@@ -2434,7 +2440,7 @@ class Tables {
     // only ever be applied to the constant "tables" so they access
     // global memory that never changes making them effectively FUNCTIONAL
     uint min_nr_moves() const FUNCTIONAL { return min_nr_moves_; }
-    uint nr_deep_red()  const FUNCTIONAL { return nr_deep_red_; }
+    inline uint nr_deep_red()  const FUNCTIONAL { return nr_deep_red_; }
     // Use the less often changing coordinate as "slow"
     // This will keep more of the data in the L1 cache
     inline Norm distance(Coord const slow, Coord const fast) const FUNCTIONAL {
@@ -2531,7 +2537,7 @@ class Tables {
     }
     inline Army const& army_red()  const FUNCTIONAL { return start().red(); }
     Norm   infinity() const FUNCTIONAL { return  infinity_; }
-    Nbits Ninfinity() const FUNCTIONAL { return Ninfinity_; }
+    inline Nbits Ninfinity() const FUNCTIONAL { return Ninfinity_; }
     Board const& start() const FUNCTIONAL { return start_; }
 
     void print_directions(ostream& os) const COLD;

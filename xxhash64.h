@@ -25,7 +25,7 @@ class XXHash64 {
 public:
     /// create new XXHash (64 bit)
     /** @param seed your seed value, even zero is a valid seed **/
-    explicit XXHash64(uint64_t seed) {
+    explicit inline XXHash64(uint64_t seed) {
         state[0] = seed + Prime1 + Prime2;
         state[1] = seed + Prime2;
         state[2] = seed;
@@ -38,7 +38,7 @@ public:
     /** @param  input  pointer to a continuous block of data
         @param  length number of bytes
         @return false if parameters are invalid / zero **/
-    bool add(const void* input, uint64_t length) {
+    inline bool add(const void* input, uint64_t length) {
         // no data ?
         if (!input || length == 0)
             return false;
@@ -91,7 +91,7 @@ public:
 
     /// get current hash
     /** @return 64 bit XXHash **/
-    uint64_t hash() const {
+    inline uint64_t hash() const {
         // fold 256 bit state into one single 64 bit value
         uint64_t result;
         if (totalLength >= MaxBufferSize) {
@@ -144,7 +144,7 @@ public:
         @param  length number of bytes
         @param  seed your seed value, e.g. zero is a valid seed
         @return 64 bit XXHash **/
-    static uint64_t hash(const void* input, uint64_t length, uint64_t seed) {
+    static inline uint64_t hash(const void* input, uint64_t length, uint64_t seed) {
         XXHash64 hasher(seed);
         hasher.add(input, length);
         return hasher.hash();

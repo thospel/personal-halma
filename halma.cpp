@@ -1906,11 +1906,19 @@ void ArmySet::unlock() {
         for (auto& subset: subsets_) subset.unlock();
 }
 
+uint64_t army_hash_noinline(Coord const* base) {
+    return army_hash(base);
+}
+
+void ArmyPos::store_noinline(Coord const val) {
+    store(val);
+}
+
 template<class AnyArmy>
 ArmyId ArmySet::find(AnyArmy const& army) const {
     if (UNLIKELY(!armies_))
         throw_logic("ArmySet::find without armies");
-    uint64_t hash = army.hash();
+    uint64_t hash = army_hash_noinline(army.begin());
     return subsets_[hash & ARMY_SUBSETS_MASK].find(*this, army, hash >> ARMY_SUBSET_BITS);
 }
 
@@ -4100,13 +4108,13 @@ void BoardSetCommon<BoardSet>::insert(Board const& board, ArmySet& armies_blue, 
     Army const blue_symmetric{blue, SYMMETRIC};
     int blue_symmetry = cmp(blue, blue_symmetric);
     ArmyPos const blueE{blue_symmetry >= 0 ? blue : blue_symmetric};
-    auto blue_id = armies_blue.insert(blueE, dummy_stats);
+    auto blue_id = armies_blue.insert(blueE, army_hash_noinline(blueE.begin()), dummy_stats);
 
     Army const& red = board.red();
     Army const red_symmetric{red, SYMMETRIC};
     int red_symmetry = cmp(red, red_symmetric);
     ArmyPos const redE{red_symmetry >= 0 ? red : red_symmetric};
-    auto red_id = armies_red.insert(redE, dummy_stats);
+    auto red_id = armies_red.insert(redE, army_hash_noinline(redE.begin()), dummy_stats);
 
     int symmetry = blue_symmetry * red_symmetry;
 
@@ -5533,8 +5541,8 @@ void backtrack(Board const& board, uint nr_moves, uint solution_moves,
 
             for (int i=1; i < nr_reachable; ++i) {
                 auto const val = reachable[i];
-                armyE         .store(val);
-                armySymmetricE.store(val.symmetric());
+                armyE         .store_noinline(val);
+                armySymmetricE.store_noinline(val.symmetric());
                 if (blue_to_move) {
                     blue_symmetry = cmp(armyE, armySymmetricE);
                     blue_id = back_armies.find(blue_symmetry >= 0 ? armyE : armySymmetricE);
