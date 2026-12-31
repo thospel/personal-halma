@@ -1107,139 +1107,6 @@ void Image::check(const char* file, int line) const {
         throw_logic("\n" + str() + "Unexpected Image RED count", file, line);
 }
 
-void ArmySetDense::_init(size_t size) {
-    if (size < MIN_SIZE())
-        throw_logic("ArmySetDense clear size too small");
-
-    mask_ = size-1;
-    used_ = 0;
-
-    armies_size_ = size * ARMY;
-    while (armies_size_ < ARMY+ARMY_PADDING) armies_size_ *= 2;
-    size_t alimit = (armies_size_-ARMY_PADDING)/ARMY - 1;
-    if (alimit >= ARMYID_HIGHBIT)
-        throw(overflow_error("ArmySetDense size too large"));
-    limit_ = min(FACTOR(size), static_cast<ArmyId>(alimit));
-
-    mallocate(armies_, armies_size_, memory_flags_);
-    cmallocate(values_, size, memory_flags_);
-    // logger << "New value  " << static_cast<void const *>(values_) << "\n";
-    // logger << "New armies " << static_cast<void const *>(armies_) << "\n";
-}
-
-ArmySetDense::ArmySetDense(bool lock, size_t size):
-    armies_{nullptr},
-    values_{nullptr},
-    memory_flags_{MLOCK ? lock * ALLOC_LOCK : 0} {
-        _init(size);
-    }
-
-ArmySetDense::~ArmySetDense() {
-    if (armies_) demallocate(armies_, armies_size_, memory_flags_);
-    if (values_) demallocate(values_, allocated(), memory_flags_);
-}
-
-void ArmySetDense::clear(size_t size) {
-    demallocate(armies_, armies_size_, memory_flags_);
-    if (values_) demallocate(values_, allocated(), memory_flags_);
-    _init(size);
-}
-
-ArmyId ArmySetDense::find(Army const& army) const {
-    if (true || CHECK) {
-        if (UNLIKELY(!values_)) throw_logic("dropped hash ArmySetDense::find");
-    }
-    ArmyId const mask = mask_;
-    ArmyId pos = army.hash() & mask;
-    auto values = values_;
-    ArmyId offset = 0;
-    while (true) {
-        // cout << "Try " << pos << " of " << size_ << "\n";
-        ArmyId i = values[pos];
-        if (i == 0) return 0;
-        if (army == cat(i)) return i;
-        ++offset;
-        pos = (pos + offset) & mask;
-    }
-}
-
-ArmyId ArmySetDense::find(ArmyPos const& army) const {
-    if (true || CHECK) {
-        if (UNLIKELY(!values_)) throw_logic("dropped hash ArmySetDense::find");
-    }
-    ArmyId const mask = mask_;
-    ArmyId pos = army.hash() & mask;
-    auto values = values_;
-    ArmyId offset = 0;
-    while (true) {
-        // cout << "Try " << pos << " of " << size_ << "\n";
-        ArmyId i = values[pos];
-        if (i == 0) return 0;
-        if (army == cat(i)) return i;
-        ++offset;
-        pos = (pos + offset) & mask;
-    }
-}
-
-void ArmySetDense::resize() {
-    ArmyId values_limit = FACTOR(allocated());
-    ArmyId armies_limit = (armies_size_-ARMY_PADDING)/ARMY - 1;
-
-    if (used_ >= armies_limit) {
-        size_t new_size = armies_size_ * 2;
-        // logger << "Resize ArmySetDense armies: new size=" << new_size/ARMY << endl;
-        size_t alimit = (new_size-ARMY_PADDING)/ARMY - 1;
-        // Only applies to the red armyset really. But the blue armyset is
-        // always so much smaller than red that it doesn't matter
-        if (alimit >= ARMYID_HIGHBIT)
-            throw(overflow_error("ArmyId grew too large"));
-        remallocate(armies_, armies_size_, new_size, memory_flags_);
-        armies_size_ = new_size;
-        armies_limit = alimit;
-    }
-
-    if (used_ >= values_limit) {
-        size_t old_size = allocated();
-        size_t new_size = old_size * 2;
-        // logger << "Resize ArmySetDense values: new size=" << new_size << "\n" << flush;
-        if (new_size-1 > ARMYID_MAX)
-            throw(overflow_error("Army hash grew too large"));
-
-        cremallocate(values_, old_size, new_size, memory_flags_);
-        mask_ = new_size-1;
-        auto values = values_;
-        auto mask   = mask_;
-        auto used   = used_;
-        auto armies = armies_;
-        for (ArmyId i = 1; i <= used; ++i) {
-            armies += ARMY;
-            ArmyId hash = army_hash(armies);
-            ArmyId pos = hash & mask;
-            ArmyId offset = 0;
-            while (values[pos]) {
-                ++offset;
-                pos = (pos + offset) & mask;
-            }
-            values[pos] = i;
-        }
-        values_limit = FACTOR(allocated());
-    }
-    limit_ = min(values_limit, armies_limit);
-    // logger << "Resize done\n" << flush;
-}
-
-void ArmySetDense::print(ostream& os) const {
-    os << "[";
-    if (values_) {
-        for (size_t i=0; i < allocated(); ++i)
-            os << " " << values_[i];
-        } else os << " D";
-    os << " ] (" << static_cast<void const *>(this) << ")\n";
-    for (size_t i=1; i <= used_; ++i) {
-        os << "Army " << i << "\n" << Image{cat(i)};
-    }
-}
-
 void ArmySetSparse::DataArena::SizeArena::init(uint i) {
     block_size_ = (i+1) * Element::SIZE + sizeof(GroupId);
     if (block_size_ >= MMAP_THRESHOLD)
@@ -2036,34 +1903,6 @@ size_t ArmySet::memory_report(ostream& os, string const& prefix) const {
     sz += subsets_.memory_report(os, prefix);
     os << prefix << "ArmySet total memory = " << sz << " bytes\n";
     return sz;
-}
-
-ArmySetCache::ArmySetCache(ArmyId size) {
-    cmallocate(cache_, size * static_cast<size_t>(Element::SIZE)+ARMY_PADDING, ALLOC_LOCK);
-    mask_ = size - 1;
-    factor_ = nr_threads * FACTOR;
-    limit_ = size * factor_;
-}
-
-ArmySetCache::~ArmySetCache() {
-    demallocate(cache_, allocated() * static_cast<size_t>(Element::SIZE)+ARMY_PADDING, ALLOC_LOCK);
-    //logger << "Hit " << hit << ", miss " << miss;
-    //auto sum = hit + miss;
-    //if (sum) logger << ", ratio: " << hit * 100 / sum << "%";
-    //logger << endl;
-}
-
-void ArmySetCache::resize() {
-    size_t element_size = Element::SIZE;
-    ArmyId size = allocated();
-    size_t old_allocated = size * element_size;
-    size_t new_allocated = old_allocated * 2;
-    remallocate(cache_, old_allocated+ARMY_PADDING, new_allocated+ARMY_PADDING, ALLOC_LOCK);
-    std::memcpy(cache_+old_allocated, cache_, old_allocated);
-    size *= 2;
-    mask_ = size-1;
-    limit_ = size * factor_;
-    //logger << "Resize to " << allocated() << endl;
 }
 
 FullMove::FullMove(char const* str): FullMove{} {
@@ -5339,9 +5178,7 @@ int solve(Board const& board, int nr_moves, Solution& solution,
                   nr_moves));
             boards_red.clear(boards_blue.back_id());
         } else {
-#if ARMYSET_SPARSE
             lock_guard<ArmySet> lock{moved_armies};
-#endif // ARMYSET_SPARSE
             stats_list.emplace_back
                 (make_all_red_moves
                  (boards_blue, boards_red,
@@ -5519,9 +5356,7 @@ void backtrack(Board const& board, uint nr_moves, uint solution_moves,
                   nr_moves));
         } else {
             boards_red.grow(boards_blue.back_id());
-#if ARMYSET_SPARSE
             lock_guard<ArmySet> lock{moved_armies};
-#endif // ARMYSET_SPARSE
             stats_list.emplace_back
                 (make_all_red_moves_backtrack
                  (boards_blue, boards_red,
