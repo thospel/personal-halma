@@ -2673,7 +2673,7 @@ class PosSet {
     }
     // The set of the positions in an army
     explicit PosSet(Army const& army);
-    void set(Coord const pos) {
+    inline void set(Coord const pos) {
         vectors_[part(pos) / (4/NR)][part(pos) % (4/NR)] |= bit(pos);
     }
     inline bool get(Coord const pos) const { return parts(part(pos)) & bit(pos); }
