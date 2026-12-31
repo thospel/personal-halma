@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
   <head>
-    <title>Size 9x9, Army 10, Ruleset 4: Failed after 28 moves</title>
+    <title>Size 9x9, Army 10, Ruleset 4: Failed after 26 moves</title>
     <style>
       span.blue { color: blue; }
       span.red  { color: red; }
@@ -17,7 +17,7 @@
     </style>
   </head>
   <body>
-    <h1>28 / 31 moves</h1>
+    <h1>26 / 31 moves</h1>
     <table class='parameters'>
       <tr class='x'><th>X</th><td>9</td></tr>
       <tr class='y'><th>Y</th><td>9</td></tr>
@@ -26,16 +26,17 @@
       <tr class='lower_bound'><th>Bound</th><td> &ge; 27 moves</td></tr>
       <tr class='heuristics'><th>Heuristics</th><td>None</td></tr>
       <tr class='host'><th>Host</th><td>iffyiron</td></tr>
-      <tr class='memory'><th>Main memory</th><td>16.802 GB (15.648 GiB)</td></tr>
+      <tr class='memory'><th>Main memory</th><td>16.740 GB (15.590 GiB)</td></tr>
       <tr class='swap'><th>Swap space</th><td>250.058 GB (232.885 GiB)</td></tr>
       <tr class='cpus'><th>Logical CPUs</th><td>8 x Intel(R) Xeon(R) CPU E3-1230 V2 @ 3.30GHz</td></tr>
       <tr class='threads'><th>Threads</th><td>8</td></tr>
-      <tr class='start_time'><th>Start</th><td>2017-07-13 21:25:08 +0200</td></tr>
-      <tr class='stop_time'><th>Stop</th><td>2017-07-13 21:39:13 +0200</td></tr>
-      <tr class='commit_id'><th>Commit id</th><td>3b0cc7a35fb94593dd84fe1c7f191bae10a0a644</td></tr>
-      <tr class='commit_time'><th>Commit time</th><td>2017-07-11 17:20:36 +0200</td></tr>
+      <tr class='start_time'><th>Start</th><td>2026-12-31 02:01:23 +0100</td></tr>
+      <tr class='stop_time'><th>Stop</th><td>2026-12-31 02:06:22 +0100</td></tr>
+      <tr class='commit_id'><th>Commit id</th><td>ed9243feb6af3fa2b551d9dc820d96ed89e9a370</td></tr>
+      <tr class='commit_time'><th>Commit time</th><td>2026-12-31 01:15:47 +0100</td></tr>
+      <tr class='compiler'><th>Compiler</th><td>GCC 14.2.0</td></tr>
     </table>
-    <h3>Solve (845 seconds)</h3>
+    <h3>Solve (298 seconds)</h3>
     <table class='stats Solve'>
       <tr>
         <th>Moves<br/>left</th>
@@ -55,6 +56,8 @@
         <th>Late<br/>prunes</th>
         <th>Late<br/>prune<br/>ratio</th>
         <th>Army<br/>resize<br/>overflow</th>
+        <th>Army<br/>front<br/>inserts</th>
+        <th>Army<br/>front<br/>ratio</th>
         <th>Army inserts</th>
         <th>Army<br/>ratio</th>
         <th>Board inserts</th>
@@ -70,11 +73,11 @@
         <td class='boards'>8</td>
         <td class='armies'>8</td>
         <td>1</td>
-        <td>2</td>
+        <td>1</td>
         <td class='duration'>0</td>
         <td class='CPUsec'>0</td>
-        <td class='CPUbusy'></td>
-        <td class='memory'>168</td>
+        <td class='CPUbusy'>2.056%</td>
+        <td class='memory'>169</td>
         <td class='allocated'>0</td>
         <td class='mmapped'>134</td>
         <td class='mmaps'>1,024</td>
@@ -83,13 +86,15 @@
         <td>0</td>
         <td>0%</td>
         <td>0</td>
-        <td>8 / 15</td>
-        <td>53%</td>
-        <td>8 / 15</td>
-        <td>53%</td>
-        <td>0 / 15</td>
+        <td>7 / 15</td>
+        <td>46</td>
+        <td>8 / 8</td>
+        <td>100%</td>
+        <td>8 / 8</td>
+        <td>100%</td>
+        <td>0 / 8</td>
         <td>0%</td>
-        <td>15 / 15</td>
+        <td>8 / 8</td>
         <td>100%</td>
         <td>1.00</td>
       </tr>
@@ -101,7 +106,7 @@
         <td>15</td>
         <td class='duration'>0</td>
         <td class='CPUsec'>0</td>
-        <td class='CPUbusy'></td>
+        <td class='CPUbusy'>0.559%</td>
         <td class='memory'>169</td>
         <td class='allocated'>0</td>
         <td class='mmapped'>134</td>
@@ -111,13 +116,15 @@
         <td>0</td>
         <td>0%</td>
         <td>0</td>
-        <td>8 / 120</td>
-        <td>6%</td>
+        <td>67 / 120</td>
+        <td>55</td>
+        <td>8 / 53</td>
+        <td>15%</td>
         <td>113 / 120</td>
         <td>94%</td>
         <td>0 / 120</td>
         <td>0%</td>
-        <td>120 / 120</td>
+        <td>53 / 53</td>
         <td>100%</td>
         <td>1.00</td>
       </tr>
@@ -125,12 +132,12 @@
         <td class='available_moves'>28</td>
         <td class='boards'>1,181</td>
         <td class='armies'>82</td>
-        <td>26</td>
-        <td>113</td>
+        <td>14</td>
+        <td>15</td>
         <td class='duration'>0</td>
         <td class='CPUsec'>0</td>
         <td class='CPUbusy'>0.000%</td>
-        <td class='memory'>169</td>
+        <td class='memory'>174</td>
         <td class='allocated'>0</td>
         <td class='mmapped'>134</td>
         <td class='mmaps'>1,024</td>
@@ -139,15 +146,17 @@
         <td>0</td>
         <td>0%</td>
         <td>0</td>
-        <td>82 / 2,145</td>
-        <td>3%</td>
-        <td>1,181 / 2,145</td>
-        <td>55%</td>
-        <td>0 / 2,145</td>
+        <td>44 / 150</td>
+        <td>29</td>
+        <td>82 / 106</td>
+        <td>77%</td>
+        <td>1,181 / 1,181</td>
+        <td>100%</td>
+        <td>0 / 1,181</td>
         <td>0%</td>
-        <td>2,100 / 2,145</td>
-        <td>98%</td>
-        <td>1.02</td>
+        <td>103 / 106</td>
+        <td>97%</td>
+        <td>1.03</td>
       </tr>
       <tr class='red'>
         <td class='available_moves'>27</td>
@@ -157,8 +166,8 @@
         <td>285</td>
         <td class='duration'>0</td>
         <td class='CPUsec'>0</td>
-        <td class='CPUbusy'>85.811%</td>
-        <td class='memory'>169</td>
+        <td class='CPUbusy'>0.000%</td>
+        <td class='memory'>174</td>
         <td class='allocated'>0</td>
         <td class='mmapped'>134</td>
         <td class='mmaps'>1,024</td>
@@ -167,26 +176,28 @@
         <td>0</td>
         <td>0%</td>
         <td>0</td>
-        <td>82 / 22,425</td>
+        <td>13,829 / 22,425</td>
+        <td>61</td>
+        <td>82 / 8,596</td>
         <td>0%</td>
         <td>12,349 / 22,425</td>
         <td>55%</td>
         <td>0 / 22,425</td>
         <td>0%</td>
-        <td>22,111 / 22,425</td>
-        <td>99%</td>
-        <td>1.03</td>
+        <td>8,354 / 8,596</td>
+        <td>97%</td>
+        <td>1.06</td>
       </tr>
       <tr class='blue'>
         <td class='available_moves'>26</td>
         <td class='boards'>101,307</td>
         <td class='armies'>651</td>
-        <td>422</td>
-        <td>3,625</td>
+        <td>155</td>
+        <td>157</td>
         <td class='duration'>0</td>
         <td class='CPUsec'>0</td>
-        <td class='CPUbusy'>37.941%</td>
-        <td class='memory'>170</td>
+        <td class='CPUbusy'>6.883%</td>
+        <td class='memory'>177</td>
         <td class='allocated'>1</td>
         <td class='mmapped'>134</td>
         <td class='mmaps'>1,024</td>
@@ -195,15 +206,17 @@
         <td>0</td>
         <td>0%</td>
         <td>0</td>
-        <td>651 / 275,089</td>
+        <td>291 / 1,822</td>
+        <td>15</td>
+        <td>651 / 1,531</td>
+        <td>42%</td>
+        <td>101,307 / 101,307</td>
+        <td>100%</td>
+        <td>0 / 101,307</td>
         <td>0%</td>
-        <td>101,307 / 275,089</td>
-        <td>36%</td>
-        <td>0 / 275,089</td>
-        <td>0%</td>
-        <td>225,044 / 275,089</td>
-        <td>82%</td>
-        <td>1.32</td>
+        <td>1,233 / 1,531</td>
+        <td>81%</td>
+        <td>1.34</td>
       </tr>
       <tr class='red'>
         <td class='available_moves'>25</td>
@@ -213,8 +226,8 @@
         <td>3,498</td>
         <td class='duration'>0</td>
         <td class='CPUsec'>0</td>
-        <td class='CPUbusy'>91.381%</td>
-        <td class='memory'>172</td>
+        <td class='CPUbusy'>71.725%</td>
+        <td class='memory'>177</td>
         <td class='allocated'>3</td>
         <td class='mmapped'>134</td>
         <td class='mmaps'>1,024</td>
@@ -223,42 +236,46 @@
         <td>1</td>
         <td>0%</td>
         <td>0</td>
-        <td>651 / 2,255,902</td>
+        <td>812,797 / 2,255,902</td>
+        <td>36</td>
+        <td>651 / 1,443,105</td>
         <td>0%</td>
         <td>831,906 / 2,255,902</td>
         <td>36%</td>
         <td>0 / 2,255,902</td>
         <td>0%</td>
-        <td>1,816,460 / 2,255,902</td>
-        <td>81%</td>
-        <td>1.33</td>
+        <td>1,090,740 / 1,443,105</td>
+        <td>76%</td>
+        <td>1.44</td>
       </tr>
       <tr class='blue'>
         <td class='available_moves'>24</td>
         <td class='boards'>5,314,320</td>
         <td class='armies'>4,294</td>
-        <td>4,311</td>
-        <td>36,097</td>
-        <td class='duration'>4</td>
-        <td class='CPUsec'>10</td>
-        <td class='CPUbusy'>32.325%</td>
-        <td class='memory'>277</td>
-        <td class='allocated'>93</td>
-        <td class='mmapped'>145</td>
-        <td class='mmaps'>1,101</td>
+        <td>1,237</td>
+        <td>1,290</td>
+        <td class='duration'>0</td>
+        <td class='CPUsec'>1</td>
+        <td class='CPUbusy'>79.788%</td>
+        <td class='memory'>210</td>
+        <td class='allocated'>35</td>
+        <td class='mmapped'>134</td>
+        <td class='mmaps'>1,024</td>
         <td class='mlocked'>0</td>
         <td class='mlocks'>0</td>
         <td>271</td>
         <td>0%</td>
-        <td>5</td>
-        <td>4,294 / 18,514,719</td>
+        <td>4</td>
+        <td>3,574 / 15,862</td>
+        <td>22</td>
+        <td>4,294 / 12,288</td>
+        <td>34%</td>
+        <td>5,314,320 / 5,314,320</td>
+        <td>100%</td>
+        <td>0 / 5,314,320</td>
         <td>0%</td>
-        <td>5,314,320 / 18,514,719</td>
-        <td>28%</td>
-        <td>0 / 18,514,719</td>
-        <td>0%</td>
-        <td>13,084,801 / 18,514,719</td>
-        <td>71%</td>
+        <td>8,555 / 12,288</td>
+        <td>70%</td>
         <td>1.63</td>
       </tr>
       <tr class='red'>
@@ -267,590 +284,572 @@
         <td class='armies'>4,484</td>
         <td>7,410</td>
         <td>32,692</td>
-        <td class='duration'>4</td>
-        <td class='CPUsec'>36</td>
-        <td class='CPUbusy'>93.487%</td>
-        <td class='memory'>311</td>
+        <td class='duration'>5</td>
+        <td class='CPUsec'>41</td>
+        <td class='CPUbusy'>86.456%</td>
+        <td class='memory'>298</td>
         <td class='allocated'>127</td>
         <td class='mmapped'>134</td>
-        <td class='mmaps'>1,025</td>
+        <td class='mmaps'>1,024</td>
         <td class='mlocked'>0</td>
         <td class='mlocks'>0</td>
         <td>94,316</td>
-        <td>0%</td>
-        <td>6</td>
-        <td>4,484 / 103,305,852</td>
+        <td>1%</td>
+        <td>5</td>
+        <td>58,303,669 / 103,305,852</td>
+        <td>56</td>
+        <td>4,484 / 45,002,183</td>
         <td>0%</td>
         <td>31,818,722 / 103,305,852</td>
         <td>30%</td>
         <td>0 / 103,305,852</td>
         <td>0%</td>
-        <td>81,911,422 / 103,305,852</td>
-        <td>79%</td>
-        <td>1.37</td>
+        <td>34,522,515 / 45,002,183</td>
+        <td>77%</td>
+        <td>1.43</td>
       </tr>
       <tr class='blue'>
         <td class='available_moves'>22</td>
-        <td class='boards'>83,641,165</td>
-        <td class='armies'>16,179</td>
-        <td>20,101</td>
-        <td>274,810</td>
-        <td class='duration'>70</td>
-        <td class='CPUsec'>214</td>
-        <td class='CPUbusy'>37.759%</td>
-        <td class='memory'>2,121</td>
-        <td class='allocated'>443</td>
-        <td class='mmapped'>1,598</td>
-        <td class='mmaps'>8,076</td>
+        <td class='boards'>34,524,172</td>
+        <td class='armies'>16,016</td>
+        <td>2,155</td>
+        <td>8,923</td>
+        <td class='duration'>16</td>
+        <td class='CPUsec'>128</td>
+        <td class='CPUbusy'>99.076%</td>
+        <td class='memory'>488</td>
+        <td class='allocated'>265</td>
+        <td class='mmapped'>134</td>
+        <td class='mmaps'>1,024</td>
         <td class='mlocked'>0</td>
         <td class='mlocks'>0</td>
         <td>1,224,386</td>
         <td>3%</td>
-        <td>5</td>
-        <td>16,179 / 325,227,432</td>
+        <td>6</td>
+        <td>25,726 / 76,080</td>
+        <td>33</td>
+        <td>16,016 / 50,354</td>
+        <td>31%</td>
+        <td>34,524,172 / 34,524,172</td>
+        <td>100%</td>
+        <td>7,911 / 34,524,172</td>
         <td>0%</td>
-        <td>83,641,165 / 325,227,432</td>
-        <td>25%</td>
-        <td>10,256 / 325,227,432</td>
-        <td>0%</td>
-        <td>228,022,516 / 325,227,432</td>
-        <td>70%</td>
-        <td>1.65</td>
+        <td>34,495 / 50,354</td>
+        <td>69%</td>
+        <td>1.67</td>
       </tr>
       <tr class='red'>
         <td class='available_moves'>21</td>
-        <td class='boards'>309,848,370</td>
-        <td class='armies'>35,285</td>
-        <td>19,151</td>
-        <td>251,332</td>
-        <td class='duration'>56</td>
-        <td class='CPUsec'>427</td>
-        <td class='CPUbusy'>95.105%</td>
-        <td class='memory'>1,514</td>
-        <td class='allocated'>765</td>
-        <td class='mmapped'>609</td>
-        <td class='mmaps'>3,577</td>
+        <td class='boards'>16,385,892</td>
+        <td class='armies'>32,026</td>
+        <td>1,023</td>
+        <td>197,881</td>
+        <td class='duration'>39</td>
+        <td class='CPUsec'>314</td>
+        <td class='CPUbusy'>99.624%</td>
+        <td class='memory'>530</td>
+        <td class='allocated'>64</td>
+        <td class='mmapped'>136</td>
+        <td class='mmaps'>1,034</td>
         <td class='mlocked'>0</td>
         <td class='mlocks'>0</td>
-        <td>6,581,839</td>
-        <td>2%</td>
-        <td>6</td>
-        <td>35,285 / 1,064,540,316</td>
+        <td>0</td>
         <td>0%</td>
-        <td>309,848,370 / 1,064,540,316</td>
-        <td>29%</td>
-        <td>267,862 / 1,064,540,316</td>
+        <td>7</td>
+        <td>33,983,551 / 48,081,260</td>
+        <td>70</td>
+        <td>32,026 / 14,097,709</td>
         <td>0%</td>
-        <td>913,957,103 / 1,064,540,316</td>
-        <td>86%</td>
-        <td>1.21</td>
+        <td>16,385,892 / 48,081,260</td>
+        <td>34%</td>
+        <td>215,556 / 48,081,260</td>
+        <td>0%</td>
+        <td>12,633,708 / 14,097,709</td>
+        <td>90%</td>
+        <td>1.15</td>
       </tr>
       <tr class='blue'>
         <td class='available_moves'>20</td>
-        <td class='boards'>128,406,046</td>
-        <td class='armies'>55,629</td>
-        <td>8,834</td>
-        <td>929,818</td>
-        <td class='duration'>114</td>
-        <td class='CPUsec'>691</td>
-        <td class='CPUbusy'>75.632%</td>
-        <td class='memory'>3,516</td>
-        <td class='allocated'>220</td>
-        <td class='mmapped'>2,786</td>
-        <td class='mmaps'>7,317</td>
+        <td class='boards'>25,332,995</td>
+        <td class='armies'>48,144</td>
+        <td>526</td>
+        <td>40,420</td>
+        <td class='duration'>13</td>
+        <td class='CPUsec'>110</td>
+        <td class='CPUbusy'>99.376%</td>
+        <td class='memory'>560</td>
+        <td class='allocated'>154</td>
+        <td class='mmapped'>166</td>
+        <td class='mmaps'>1,203</td>
         <td class='mlocked'>0</td>
         <td class='mlocks'>0</td>
-        <td>26,006,803</td>
-        <td>8%</td>
-        <td>10</td>
-        <td>55,629 / 491,469,559</td>
+        <td>0</td>
         <td>0%</td>
-        <td>128,406,046 / 491,469,559</td>
-        <td>26%</td>
-        <td>6,859,715 / 491,469,559</td>
-        <td>1%</td>
-        <td>352,613,700 / 491,469,559</td>
-        <td>72%</td>
-        <td>1.66</td>
+        <td>8</td>
+        <td>40,257 / 125,737</td>
+        <td>32</td>
+        <td>48,144 / 85,480</td>
+        <td>56%</td>
+        <td>25,332,995 / 25,332,995</td>
+        <td>100%</td>
+        <td>2,146,856 / 25,332,995</td>
+        <td>8%</td>
+        <td>53,077 / 85,480</td>
+        <td>62%</td>
+        <td>1.93</td>
       </tr>
       <tr class='red'>
         <td class='available_moves'>19</td>
-        <td class='boards'>124,289,480</td>
-        <td class='armies'>212,484</td>
-        <td>2,234</td>
-        <td>355,545</td>
-        <td class='duration'>55</td>
-        <td class='CPUsec'>440</td>
-        <td class='CPUbusy'>99.544%</td>
-        <td class='memory'>717</td>
-        <td class='allocated'>483</td>
-        <td class='mmapped'>150</td>
-        <td class='mmaps'>1,110</td>
+        <td class='boards'>22,165,377</td>
+        <td class='armies'>132,704</td>
+        <td>460</td>
+        <td>204,017</td>
+        <td class='duration'>35</td>
+        <td class='CPUsec'>284</td>
+        <td class='CPUbusy'>99.561%</td>
+        <td class='memory'>595</td>
+        <td class='allocated'>88</td>
+        <td class='mmapped'>138</td>
+        <td class='mmaps'>1,034</td>
         <td class='mlocked'>0</td>
         <td class='mlocks'>0</td>
-        <td>14,378,534</td>
-        <td>2%</td>
-        <td>7</td>
-        <td>212,484 / 273,761,314</td>
+        <td>0</td>
         <td>0%</td>
-        <td>124,289,480 / 273,761,314</td>
-        <td>45%</td>
-        <td>103,393,407 / 273,761,314</td>
-        <td>37%</td>
-        <td>245,842,889 / 273,761,314</td>
-        <td>90%</td>
-        <td>1.16</td>
-      </tr>
-      <tr class='blue'>
-        <td class='available_moves'>18</td>
-        <td class='boards'>108,319,989</td>
-        <td class='armies'>162,809</td>
-        <td>1,685</td>
-        <td>315,666</td>
-        <td class='duration'>61</td>
-        <td class='CPUsec'>315</td>
-        <td class='CPUbusy'>63.874%</td>
-        <td class='memory'>1,782</td>
-        <td class='allocated'>791</td>
-        <td class='mmapped'>928</td>
-        <td class='mmaps'>4,643</td>
-        <td class='mlocked'>0</td>
-        <td class='mlocks'>0</td>
-        <td>118,019</td>
-        <td>0%</td>
-        <td>9</td>
-        <td>162,809 / 274,395,152</td>
-        <td>0%</td>
-        <td>108,319,989 / 274,395,152</td>
-        <td>39%</td>
-        <td>38,922,878 / 274,395,152</td>
-        <td>14%</td>
-        <td>204,483,905 / 274,395,152</td>
-        <td>75%</td>
-        <td>1.56</td>
-      </tr>
-      <tr class='red'>
-        <td class='available_moves'>17</td>
-        <td class='boards'>347,964,736</td>
-        <td class='armies'>964,416</td>
-        <td>2,137</td>
-        <td>202,327</td>
-        <td class='duration'>87</td>
-        <td class='CPUsec'>678</td>
-        <td class='CPUbusy'>96.945%</td>
-        <td class='memory'>1,606</td>
-        <td class='allocated'>1,235</td>
-        <td class='mmapped'>302</td>
-        <td class='mmaps'>1,974</td>
-        <td class='mlocked'>0</td>
-        <td class='mlocks'>0</td>
-        <td>3,586,157</td>
+        <td>6</td>
+        <td>41,380,054 / 51,228,760</td>
+        <td>80</td>
+        <td>132,704 / 9,848,706</td>
         <td>1%</td>
-        <td>10</td>
-        <td>964,416 / 754,313,538</td>
-        <td>0%</td>
-        <td>347,964,736 / 754,313,538</td>
-        <td>46%</td>
-        <td>432,493,006 / 754,313,538</td>
-        <td>57%</td>
-        <td>661,007,359 / 754,313,538</td>
-        <td>88%</td>
-        <td>1.19</td>
-      </tr>
-      <tr class='blue'>
-        <td class='available_moves'>16</td>
-        <td class='boards'>130,735,153</td>
-        <td class='armies'>215,673</td>
-        <td>1,440</td>
-        <td>772,604</td>
-        <td class='duration'>97</td>
-        <td class='CPUsec'>665</td>
-        <td class='CPUbusy'>85.013%</td>
-        <td class='memory'>2,606</td>
-        <td class='allocated'>664</td>
-        <td class='mmapped'>1,294</td>
-        <td class='mmaps'>4,861</td>
-        <td class='mlocked'>0</td>
-        <td class='mlocks'>0</td>
-        <td>182,974</td>
-        <td>0%</td>
-        <td>8</td>
-        <td>215,673 / 310,638,904</td>
-        <td>0%</td>
-        <td>130,735,153 / 310,638,904</td>
-        <td>42%</td>
-        <td>42,794,838 / 310,638,904</td>
-        <td>13%</td>
-        <td>232,023,026 / 310,638,904</td>
-        <td>75%</td>
-        <td>1.54</td>
-      </tr>
-      <tr class='red'>
-        <td class='available_moves'>15</td>
-        <td class='boards'>319,772,150</td>
-        <td class='armies'>2,878,575</td>
-        <td>1,482</td>
-        <td>510,309</td>
-        <td class='duration'>100</td>
-        <td class='CPUsec'>768</td>
-        <td class='CPUbusy'>95.888%</td>
-        <td class='memory'>1,928</td>
-        <td class='allocated'>791</td>
-        <td class='mmapped'>688</td>
-        <td class='mmaps'>3,409</td>
-        <td class='mlocked'>0</td>
-        <td class='mlocks'>0</td>
-        <td>5,711,854</td>
-        <td>1%</td>
-        <td>9</td>
-        <td>2,878,575 / 699,923,490</td>
-        <td>0%</td>
-        <td>319,772,150 / 699,923,490</td>
-        <td>45%</td>
-        <td>387,391,529 / 699,923,490</td>
-        <td>55%</td>
-        <td>617,183,404 / 699,923,490</td>
-        <td>88%</td>
-        <td>1.19</td>
-      </tr>
-      <tr class='blue'>
-        <td class='available_moves'>14</td>
-        <td class='boards'>89,506,309</td>
-        <td class='armies'>144,979</td>
-        <td>1,416</td>
-        <td>1,663,459</td>
-        <td class='duration'>76</td>
-        <td class='CPUsec'>548</td>
-        <td class='CPUbusy'>89.078%</td>
-        <td class='memory'>2,208</td>
-        <td class='allocated'>332</td>
-        <td class='mmapped'>1,029</td>
-        <td class='mmaps'>3,152</td>
-        <td class='mlocked'>0</td>
-        <td class='mlocks'>0</td>
-        <td>96,632</td>
-        <td>0%</td>
-        <td>10</td>
-        <td>144,979 / 205,319,338</td>
-        <td>0%</td>
-        <td>89,506,309 / 205,319,338</td>
+        <td>22,165,377 / 51,228,760</td>
         <td>43%</td>
-        <td>19,246,284 / 205,319,338</td>
-        <td>9%</td>
-        <td>156,060,512 / 205,319,338</td>
-        <td>76%</td>
-        <td>1.49</td>
-      </tr>
-      <tr class='red'>
-        <td class='available_moves'>13</td>
-        <td class='boards'>129,190,417</td>
-        <td class='armies'>4,456,994</td>
-        <td>891</td>
-        <td>634,153</td>
-        <td class='duration'>59</td>
-        <td class='CPUsec'>455</td>
-        <td class='CPUbusy'>96.096%</td>
-        <td class='memory'>1,584</td>
-        <td class='allocated'>240</td>
-        <td class='mmapped'>513</td>
-        <td class='mmaps'>2,113</td>
-        <td class='mlocked'>2</td>
-        <td class='mlocks'>16</td>
-        <td>2,948,282</td>
-        <td>1%</td>
-        <td>11</td>
-        <td>4,456,994 / 283,222,257</td>
-        <td>1%</td>
-        <td>129,190,417 / 283,222,257</td>
-        <td>45%</td>
-        <td>129,456,527 / 283,222,257</td>
-        <td>45%</td>
-        <td>246,346,530 / 283,222,257</td>
-        <td>87%</td>
+        <td>8,166,337 / 51,228,760</td>
+        <td>15%</td>
+        <td>8,486,897 / 9,848,706</td>
+        <td>86%</td>
         <td>1.22</td>
       </tr>
       <tr class='blue'>
-        <td class='available_moves'>12</td>
-        <td class='boards'>36,168,777</td>
-        <td class='armies'>54,790</td>
-        <td>1,362</td>
-        <td>1,785,320</td>
-        <td class='duration'>27</td>
-        <td class='CPUsec'>198</td>
-        <td class='CPUbusy'>89.037%</td>
-        <td class='memory'>1,555</td>
-        <td class='allocated'>126</td>
-        <td class='mmapped'>487</td>
-        <td class='mmaps'>1,577</td>
+        <td class='available_moves'>18</td>
+        <td class='boards'>37,589,435</td>
+        <td class='armies'>119,695</td>
+        <td>314</td>
+        <td>24,695</td>
+        <td class='duration'>14</td>
+        <td class='CPUsec'>112</td>
+        <td class='CPUbusy'>99.086%</td>
+        <td class='memory'>603</td>
+        <td class='allocated'>268</td>
+        <td class='mmapped'>145</td>
+        <td class='mmaps'>1,059</td>
         <td class='mlocked'>0</td>
         <td class='mlocks'>0</td>
-        <td>16,056</td>
+        <td>0</td>
         <td>0%</td>
-        <td>9</td>
-        <td>54,790 / 74,634,852</td>
+        <td>11</td>
+        <td>154,448 / 364,279</td>
+        <td>42</td>
+        <td>119,695 / 209,831</td>
+        <td>57%</td>
+        <td>37,589,435 / 37,589,435</td>
+        <td>100%</td>
+        <td>9,656,940 / 37,589,435</td>
+        <td>25%</td>
+        <td>132,934 / 209,831</td>
+        <td>63%</td>
+        <td>1.86</td>
+      </tr>
+      <tr class='red'>
+        <td class='available_moves'>17</td>
+        <td class='boards'>40,974,466</td>
+        <td class='armies'>398,353</td>
+        <td>342</td>
+        <td>88,169</td>
+        <td class='duration'>65</td>
+        <td class='CPUsec'>520</td>
+        <td class='CPUbusy'>99.619%</td>
+        <td class='memory'>620</td>
+        <td class='allocated'>165</td>
+        <td class='mmapped'>145</td>
+        <td class='mmaps'>1,032</td>
+        <td class='mlocked'>0</td>
+        <td class='mlocks'>0</td>
+        <td>0</td>
         <td>0%</td>
-        <td>36,168,777 / 74,634,852</td>
-        <td>48%</td>
-        <td>2,284,362 / 74,634,852</td>
-        <td>3%</td>
-        <td>51,731,504 / 74,634,852</td>
-        <td>69%</td>
-        <td>1.65</td>
+        <td>12</td>
+        <td>81,374,956 / 96,533,452</td>
+        <td>84</td>
+        <td>398,353 / 15,158,496</td>
+        <td>2%</td>
+        <td>40,974,466 / 96,533,452</td>
+        <td>42%</td>
+        <td>29,978,108 / 96,533,452</td>
+        <td>31%</td>
+        <td>12,584,389 / 15,158,496</td>
+        <td>83%</td>
+        <td>1.29</td>
+      </tr>
+      <tr class='blue'>
+        <td class='available_moves'>16</td>
+        <td class='boards'>39,752,896</td>
+        <td class='armies'>138,147</td>
+        <td>287</td>
+        <td>36,898</td>
+        <td class='duration'>20</td>
+        <td class='CPUsec'>161</td>
+        <td class='CPUbusy'>99.089%</td>
+        <td class='memory'>668</td>
+        <td class='allocated'>250</td>
+        <td class='mmapped'>192</td>
+        <td class='mmaps'>1,331</td>
+        <td class='mlocked'>0</td>
+        <td class='mlocks'>0</td>
+        <td>0</td>
+        <td>0%</td>
+        <td>8</td>
+        <td>228,570 / 471,784</td>
+        <td>48</td>
+        <td>138,147 / 243,214</td>
+        <td>56%</td>
+        <td>39,752,896 / 39,752,896</td>
+        <td>100%</td>
+        <td>12,857,882 / 39,752,896</td>
+        <td>32%</td>
+        <td>154,105 / 243,214</td>
+        <td>63%</td>
+        <td>1.86</td>
+      </tr>
+      <tr class='red'>
+        <td class='available_moves'>15</td>
+        <td class='boards'>22,683,128</td>
+        <td class='armies'>625,266</td>
+        <td>164</td>
+        <td>143,223</td>
+        <td class='duration'>52</td>
+        <td class='CPUsec'>415</td>
+        <td class='CPUbusy'>99.548%</td>
+        <td class='memory'>636</td>
+        <td class='allocated'>89</td>
+        <td class='mmapped'>156</td>
+        <td class='mmaps'>1,050</td>
+        <td class='mlocked'>0</td>
+        <td class='mlocks'>0</td>
+        <td>0</td>
+        <td>0%</td>
+        <td>11</td>
+        <td>43,574,313 / 55,256,835</td>
+        <td>78</td>
+        <td>625,266 / 11,682,522</td>
+        <td>5%</td>
+        <td>22,683,128 / 55,256,835</td>
+        <td>41%</td>
+        <td>21,031,802 / 55,256,835</td>
+        <td>38%</td>
+        <td>9,191,707 / 11,682,522</td>
+        <td>79%</td>
+        <td>1.38</td>
+      </tr>
+      <tr class='blue'>
+        <td class='available_moves'>14</td>
+        <td class='boards'>18,406,708</td>
+        <td class='armies'>80,639</td>
+        <td>228</td>
+        <td>58,467</td>
+        <td class='duration'>9</td>
+        <td class='CPUsec'>72</td>
+        <td class='CPUbusy'>98.551%</td>
+        <td class='memory'>689</td>
+        <td class='allocated'>88</td>
+        <td class='mmapped'>209</td>
+        <td class='mmaps'>1,324</td>
+        <td class='mlocked'>0</td>
+        <td class='mlocks'>0</td>
+        <td>0</td>
+        <td>0%</td>
+        <td>12</td>
+        <td>123,032 / 262,846</td>
+        <td>46</td>
+        <td>80,639 / 139,814</td>
+        <td>57%</td>
+        <td>18,406,708 / 18,406,708</td>
+        <td>100%</td>
+        <td>5,964,822 / 18,406,708</td>
+        <td>32%</td>
+        <td>86,771 / 139,814</td>
+        <td>62%</td>
+        <td>1.91</td>
+      </tr>
+      <tr class='red'>
+        <td class='available_moves'>13</td>
+        <td class='boards'>4,155,358</td>
+        <td class='armies'>349,019</td>
+        <td>51</td>
+        <td>104,139</td>
+        <td class='duration'>20</td>
+        <td class='CPUsec'>165</td>
+        <td class='CPUbusy'>99.340%</td>
+        <td class='memory'>640</td>
+        <td class='allocated'>17</td>
+        <td class='mmapped'>160</td>
+        <td class='mmaps'>1,037</td>
+        <td class='mlocked'>0</td>
+        <td class='mlocks'>0</td>
+        <td>0</td>
+        <td>0%</td>
+        <td>8</td>
+        <td>6,548,400 / 9,741,683</td>
+        <td>67</td>
+        <td>349,019 / 3,193,283</td>
+        <td>10%</td>
+        <td>4,155,358 / 9,741,683</td>
+        <td>42%</td>
+        <td>2,979,755 / 9,741,683</td>
+        <td>30%</td>
+        <td>2,341,800 / 3,193,283</td>
+        <td>73%</td>
+        <td>1.52</td>
+      </tr>
+      <tr class='blue'>
+        <td class='available_moves'>12</td>
+        <td class='boards'>3,467,594</td>
+        <td class='armies'>23,938</td>
+        <td>144</td>
+        <td>39,863</td>
+        <td class='duration'>1</td>
+        <td class='CPUsec'>11</td>
+        <td class='CPUbusy'>93.708%</td>
+        <td class='memory'>646</td>
+        <td class='allocated'>18</td>
+        <td class='mmapped'>166</td>
+        <td class='mmaps'>1,078</td>
+        <td class='mlocked'>0</td>
+        <td class='mlocks'>0</td>
+        <td>0</td>
+        <td>0%</td>
+        <td>11</td>
+        <td>33,561 / 74,347</td>
+        <td>45</td>
+        <td>23,938 / 40,786</td>
+        <td>58%</td>
+        <td>3,467,594 / 3,467,594</td>
+        <td>100%</td>
+        <td>561,080 / 3,467,594</td>
+        <td>16%</td>
+        <td>24,664 / 40,786</td>
+        <td>60%</td>
+        <td>1.97</td>
       </tr>
       <tr class='red'>
         <td class='available_moves'>11</td>
-        <td class='boards'>23,689,211</td>
-        <td class='armies'>2,267,913</td>
-        <td>432</td>
-        <td>699,866</td>
-        <td class='duration'>19</td>
-        <td class='CPUsec'>150</td>
-        <td class='CPUbusy'>97.702%</td>
-        <td class='memory'>1,313</td>
-        <td class='allocated'>53</td>
-        <td class='mmapped'>245</td>
-        <td class='mmaps'>1,152</td>
+        <td class='boards'>90,405</td>
+        <td class='armies'>26,874</td>
+        <td>3</td>
+        <td>8,132</td>
+        <td class='duration'>2</td>
+        <td class='CPUsec'>22</td>
+        <td class='CPUbusy'>98.251%</td>
+        <td class='memory'>638</td>
+        <td class='allocated'>0</td>
+        <td class='mmapped'>158</td>
+        <td class='mmaps'>1,038</td>
         <td class='mlocked'>0</td>
         <td class='mlocks'>0</td>
-        <td>1,569,071</td>
-        <td>2%</td>
-        <td>10</td>
-        <td>2,267,913 / 52,583,399</td>
-        <td>4%</td>
-        <td>23,689,211 / 52,583,399</td>
-        <td>45%</td>
-        <td>10,885,966 / 52,583,399</td>
-        <td>20%</td>
-        <td>43,302,629 / 52,583,399</td>
-        <td>82%</td>
-        <td>1.32</td>
+        <td>0</td>
+        <td>0%</td>
+        <td>12</td>
+        <td>76,974 / 143,647</td>
+        <td>53</td>
+        <td>26,874 / 66,673</td>
+        <td>40%</td>
+        <td>90,405 / 143,647</td>
+        <td>62%</td>
+        <td>23,848 / 143,647</td>
+        <td>16%</td>
+        <td>41,543 / 66,673</td>
+        <td>62%</td>
+        <td>1.86</td>
       </tr>
       <tr class='blue'>
         <td class='available_moves'>10</td>
-        <td class='boards'>8,347,165</td>
-        <td class='armies'>13,550</td>
-        <td>1,192</td>
-        <td>875,338</td>
-        <td class='duration'>4</td>
-        <td class='CPUsec'>29</td>
-        <td class='CPUbusy'>81.200%</td>
-        <td class='memory'>1,224</td>
-        <td class='allocated'>26</td>
-        <td class='mmapped'>226</td>
-        <td class='mmaps'>1,170</td>
+        <td class='boards'>105,104</td>
+        <td class='armies'>3,220</td>
+        <td>32</td>
+        <td>3,987</td>
+        <td class='duration'>0</td>
+        <td class='CPUsec'>0</td>
+        <td class='CPUbusy'>29.604%</td>
+        <td class='memory'>635</td>
+        <td class='allocated'>0</td>
+        <td class='mmapped'>155</td>
+        <td class='mmaps'>1,039</td>
         <td class='mlocked'>0</td>
         <td class='mlocks'>0</td>
-        <td>1,741</td>
+        <td>0</td>
         <td>0%</td>
-        <td>11</td>
-        <td>13,550 / 16,164,710</td>
-        <td>0%</td>
-        <td>8,347,165 / 16,164,710</td>
-        <td>51%</td>
-        <td>21,920 / 16,164,710</td>
-        <td>0%</td>
-        <td>10,560,692 / 16,164,710</td>
-        <td>65%</td>
-        <td>1.94</td>
+        <td>8</td>
+        <td>2,074 / 6,878</td>
+        <td>30</td>
+        <td>3,220 / 4,804</td>
+        <td>67%</td>
+        <td>105,104 / 105,104</td>
+        <td>100%</td>
+        <td>13,186 / 105,104</td>
+        <td>12%</td>
+        <td>3,010 / 4,804</td>
+        <td>63%</td>
+        <td>1.87</td>
       </tr>
       <tr class='red'>
         <td class='available_moves'>9</td>
-        <td class='boards'>1,231,451</td>
-        <td class='armies'>198,920</td>
-        <td>90</td>
-        <td>55,833</td>
-        <td class='duration'>3</td>
-        <td class='CPUsec'>26</td>
-        <td class='CPUbusy'>92.725%</td>
-        <td class='memory'>862</td>
-        <td class='allocated'>5</td>
-        <td class='mmapped'>157</td>
-        <td class='mmaps'>1,028</td>
+        <td class='boards'>2,297</td>
+        <td class='armies'>1,063</td>
+        <td>0</td>
+        <td>471</td>
+        <td class='duration'>0</td>
+        <td class='CPUsec'>0</td>
+        <td class='CPUbusy'>82.742%</td>
+        <td class='memory'>634</td>
+        <td class='allocated'>0</td>
+        <td class='mmapped'>154</td>
+        <td class='mmaps'>1,037</td>
         <td class='mlocked'>0</td>
         <td class='mlocks'>0</td>
-        <td>317,175</td>
-        <td>1%</td>
-        <td>10</td>
-        <td>198,920 / 2,442,282</td>
-        <td>8%</td>
-        <td>1,231,451 / 2,442,282</td>
-        <td>50%</td>
-        <td>96,106 / 2,442,282</td>
-        <td>3%</td>
-        <td>1,867,226 / 2,442,282</td>
-        <td>76%</td>
-        <td>1.47</td>
+        <td>0</td>
+        <td>0%</td>
+        <td>11</td>
+        <td>1,451 / 3,641</td>
+        <td>39</td>
+        <td>1,063 / 2,190</td>
+        <td>48%</td>
+        <td>2,297 / 3,641</td>
+        <td>63%</td>
+        <td>9 / 3,641</td>
+        <td>0%</td>
+        <td>1,568 / 2,190</td>
+        <td>72%</td>
+        <td>1.55</td>
       </tr>
       <tr class='blue'>
         <td class='available_moves'>8</td>
-        <td class='boards'>562,382</td>
-        <td class='armies'>2,107</td>
-        <td>470</td>
-        <td>116,679</td>
+        <td class='boards'>1,967</td>
+        <td class='armies'>235</td>
+        <td>8</td>
+        <td>179</td>
         <td class='duration'>0</td>
-        <td class='CPUsec'>1</td>
-        <td class='CPUbusy'>69.128%</td>
-        <td class='memory'>774</td>
-        <td class='allocated'>2</td>
-        <td class='mmapped'>139</td>
-        <td class='mmaps'>1,042</td>
+        <td class='CPUsec'>0</td>
+        <td class='CPUbusy'>22.106%</td>
+        <td class='memory'>634</td>
+        <td class='allocated'>0</td>
+        <td class='mmapped'>154</td>
+        <td class='mmaps'>1,036</td>
         <td class='mlocked'>0</td>
         <td class='mlocks'>0</td>
         <td>0</td>
         <td>0%</td>
-        <td>10</td>
-        <td>2,107 / 990,500</td>
+        <td>12</td>
+        <td>106 / 416</td>
+        <td>25</td>
+        <td>235 / 310</td>
+        <td>75%</td>
+        <td>1,967 / 1,967</td>
+        <td>100%</td>
+        <td>4 / 1,967</td>
         <td>0%</td>
-        <td>562,382 / 990,500</td>
-        <td>56%</td>
-        <td>184 / 990,500</td>
-        <td>0%</td>
-        <td>775,685 / 990,500</td>
-        <td>78%</td>
-        <td>1.44</td>
+        <td>261 / 310</td>
+        <td>84%</td>
+        <td>1.19</td>
       </tr>
       <tr class='red'>
         <td class='available_moves'>7</td>
-        <td class='boards'>14,134</td>
-        <td class='armies'>6,124</td>
-        <td>6</td>
-        <td>5,717</td>
+        <td class='boards'>152</td>
+        <td class='armies'>77</td>
+        <td>0</td>
+        <td>109</td>
         <td class='duration'>0</td>
-        <td class='CPUsec'>1</td>
-        <td class='CPUbusy'>96.811%</td>
-        <td class='memory'>704</td>
+        <td class='CPUsec'>0</td>
+        <td class='CPUbusy'>46.862%</td>
+        <td class='memory'>634</td>
         <td class='allocated'>0</td>
-        <td class='mmapped'>136</td>
-        <td class='mmaps'>1,025</td>
+        <td class='mmapped'>154</td>
+        <td class='mmaps'>1,036</td>
         <td class='mlocked'>0</td>
         <td class='mlocks'>0</td>
-        <td>25,651</td>
-        <td>2%</td>
-        <td>11</td>
-        <td>6,124 / 21,169</td>
-        <td>28%</td>
-        <td>14,134 / 21,169</td>
-        <td>66%</td>
-        <td>444 / 21,169</td>
-        <td>2%</td>
-        <td>12,629 / 21,169</td>
-        <td>60%</td>
-        <td>1.95</td>
+        <td>0</td>
+        <td>0%</td>
+        <td>8</td>
+        <td>274 / 379</td>
+        <td>72</td>
+        <td>77 / 105</td>
+        <td>73%</td>
+        <td>152 / 379</td>
+        <td>40%</td>
+        <td>0 / 379</td>
+        <td>0%</td>
+        <td>104 / 105</td>
+        <td>99%</td>
+        <td>1.01</td>
       </tr>
       <tr class='blue'>
         <td class='available_moves'>6</td>
-        <td class='boards'>9,292</td>
-        <td class='armies'>213</td>
-        <td>56</td>
-        <td>2,594</td>
+        <td class='boards'>98</td>
+        <td class='armies'>22</td>
+        <td>4</td>
+        <td>18</td>
         <td class='duration'>0</td>
         <td class='CPUsec'>0</td>
-        <td class='CPUbusy'>36.870%</td>
-        <td class='memory'>682</td>
+        <td class='CPUbusy'>47.964%</td>
+        <td class='memory'>634</td>
         <td class='allocated'>0</td>
-        <td class='mmapped'>134</td>
-        <td class='mmaps'>1,024</td>
+        <td class='mmapped'>154</td>
+        <td class='mmaps'>1,036</td>
         <td class='mlocked'>0</td>
         <td class='mlocks'>0</td>
         <td>0</td>
         <td>0%</td>
-        <td>10</td>
-        <td>213 / 12,092</td>
-        <td>1%</td>
-        <td>9,292 / 12,092</td>
-        <td>76%</td>
-        <td>0 / 12,092</td>
+        <td>11</td>
+        <td>5 / 36</td>
+        <td>13</td>
+        <td>22 / 31</td>
+        <td>70%</td>
+        <td>98 / 98</td>
+        <td>100%</td>
+        <td>0 / 98</td>
         <td>0%</td>
-        <td>11,204 / 12,092</td>
-        <td>93%</td>
-        <td>1.09</td>
+        <td>31 / 31</td>
+        <td>100%</td>
+        <td>1.00</td>
       </tr>
       <tr class='red'>
         <td class='available_moves'>5</td>
-        <td class='boards'>668</td>
-        <td class='armies'>466</td>
+        <td class='boards'>4</td>
+        <td class='armies'>3</td>
+        <td>0</td>
         <td>3</td>
-        <td>131</td>
         <td class='duration'>0</td>
         <td class='CPUsec'>0</td>
-        <td class='CPUbusy'>40.195%</td>
-        <td class='memory'>647</td>
+        <td class='CPUbusy'>70.783%</td>
+        <td class='memory'>634</td>
         <td class='allocated'>0</td>
-        <td class='mmapped'>134</td>
-        <td class='mmaps'>1,024</td>
+        <td class='mmapped'>154</td>
+        <td class='mmaps'>1,036</td>
         <td class='mlocked'>0</td>
         <td class='mlocks'>0</td>
-        <td>179</td>
-        <td>1%</td>
-        <td>10</td>
-        <td>466 / 791</td>
-        <td>58%</td>
-        <td>668 / 791</td>
-        <td>84%</td>
-        <td>0 / 791</td>
+        <td>0</td>
         <td>0%</td>
-        <td>627 / 791</td>
-        <td>79%</td>
-        <td>1.35</td>
+        <td>12</td>
+        <td>1 / 4</td>
+        <td>25</td>
+        <td>3 / 3</td>
+        <td>100%</td>
+        <td>4 / 4</td>
+        <td>100%</td>
+        <td>0 / 4</td>
+        <td>0%</td>
+        <td>3 / 3</td>
+        <td>100%</td>
+        <td>1.00</td>
       </tr>
       <tr class='blue'>
         <td class='available_moves'>4</td>
-        <td class='boards'>121</td>
-        <td class='armies'>14</td>
-        <td>11</td>
-        <td>70</td>
-        <td class='duration'>0</td>
-        <td class='CPUsec'>0</td>
-        <td class='CPUbusy'>0.000%</td>
-        <td class='memory'>647</td>
-        <td class='allocated'>0</td>
-        <td class='mmapped'>134</td>
-        <td class='mmaps'>1,024</td>
-        <td class='mlocked'>0</td>
-        <td class='mlocks'>0</td>
-        <td>0</td>
-        <td>0%</td>
-        <td>11</td>
-        <td>14 / 162</td>
-        <td>8%</td>
-        <td>121 / 162</td>
-        <td>74%</td>
-        <td>0 / 162</td>
-        <td>0%</td>
-        <td>162 / 162</td>
-        <td>100%</td>
-        <td>1.00</td>
-      </tr>
-      <tr class='red'>
-        <td class='available_moves'>3</td>
-        <td class='boards'>8</td>
-        <td class='armies'>6</td>
-        <td>0</td>
-        <td>3</td>
-        <td class='duration'>0</td>
-        <td class='CPUsec'>0</td>
-        <td class='CPUbusy'></td>
-        <td class='memory'>647</td>
-        <td class='allocated'>0</td>
-        <td class='mmapped'>134</td>
-        <td class='mmaps'>1,024</td>
-        <td class='mlocked'>0</td>
-        <td class='mlocks'>0</td>
-        <td>1</td>
-        <td>0%</td>
-        <td>10</td>
-        <td>6 / 8</td>
-        <td>75%</td>
-        <td>8 / 8</td>
-        <td>100%</td>
-        <td>0 / 8</td>
-        <td>0%</td>
-        <td>8 / 8</td>
-        <td>100%</td>
-        <td>1.00</td>
-      </tr>
-      <tr class='blue'>
-        <td class='available_moves'>2</td>
         <td class='boards'>0</td>
         <td class='armies'>0</td>
         <td>0</td>
@@ -858,15 +857,17 @@
         <td class='duration'>0</td>
         <td class='CPUsec'>0</td>
         <td class='CPUbusy'></td>
-        <td class='memory'>647</td>
+        <td class='memory'>634</td>
         <td class='allocated'>0</td>
-        <td class='mmapped'>134</td>
-        <td class='mmaps'>1,024</td>
+        <td class='mmapped'>154</td>
+        <td class='mmaps'>1,036</td>
         <td class='mlocked'>0</td>
         <td class='mlocks'>0</td>
         <td>0</td>
         <td>0%</td>
-        <td>10</td>
+        <td>8</td>
+        <td>0 / 0</td>
+        <td></td>
         <td>0 / 0</td>
         <td></td>
         <td>0 / 0</td>
@@ -950,82 +951,22 @@
             stroke='black' />
       <circle cx='20' cy='20' r='7' fill='turquoise' />
       <circle cx='40' cy='20' r='7' fill='turquoise' />
-      <circle cx='60' cy='20' r='7' fill='turquoise' />
-      <circle cx='20' cy='40' r='7' fill='turquoise' />
-      <circle cx='40' cy='40' r='7' fill='turquoise' />
-      <circle cx='60' cy='40' r='7' fill='turquoise' />
-      <circle cx='80' cy='40' r='7' fill='turquoise' />
-      <circle cx='20' cy='60' r='7' fill='turquoise' />
-      <circle cx='40' cy='60' r='7' fill='turquoise' />
-      <circle cx='20' cy='80' r='7' fill='turquoise' />
-      <circle cx='180' cy='120' r='7' fill='red' />
-      <circle cx='160' cy='140' r='7' fill='red' />
-      <circle cx='180' cy='140' r='7' fill='red' />
-      <circle cx='120' cy='160' r='7' fill='red' />
-      <circle cx='160' cy='160' r='7' fill='red' />
-      <circle cx='180' cy='160' r='7' fill='red' />
-      <circle cx='120' cy='180' r='7' fill='red' />
-      <circle cx='140' cy='180' r='7' fill='red' />
-      <circle cx='160' cy='180' r='7' fill='red' />
-      <circle cx='180' cy='180' r='7' fill='red' />
-    </svg>
-    <svg height='200' width='200'>
-      <defs>
-        <marker id='arrowhead' markerWidth='3' markerHeight='4'
-                refX='3' refY='2' orient='auto'>
-          <polygon points='0 0, 3 2, 0 4' />
-        </marker>
-      </defs>
-      <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
-            stroke='black' />
-      <circle cx='20' cy='20' r='7' fill='turquoise' />
-      <circle cx='40' cy='20' r='7' fill='turquoise' />
-      <circle cx='60' cy='20' r='7' fill='turquoise' />
-      <circle cx='80' cy='20' r='7' fill='turquoise' />
-      <circle cx='20' cy='40' r='7' fill='turquoise' />
-      <circle cx='40' cy='40' r='7' fill='turquoise' />
-      <circle cx='20' cy='60' r='7' fill='turquoise' />
-      <circle cx='60' cy='60' r='7' fill='turquoise' />
-      <circle cx='20' cy='80' r='7' fill='turquoise' />
-      <circle cx='60' cy='80' r='7' fill='turquoise' />
-      <circle cx='180' cy='100' r='7' fill='red' />
-      <circle cx='160' cy='140' r='7' fill='red' />
-      <circle cx='180' cy='140' r='7' fill='red' />
-      <circle cx='140' cy='160' r='7' fill='red' />
-      <circle cx='160' cy='160' r='7' fill='red' />
-      <circle cx='180' cy='160' r='7' fill='red' />
-      <circle cx='120' cy='180' r='7' fill='red' />
-      <circle cx='140' cy='180' r='7' fill='red' />
-      <circle cx='160' cy='180' r='7' fill='red' />
-      <circle cx='180' cy='180' r='7' fill='red' />
-    </svg>
-    <svg height='200' width='200'>
-      <defs>
-        <marker id='arrowhead' markerWidth='3' markerHeight='4'
-                refX='3' refY='2' orient='auto'>
-          <polygon points='0 0, 3 2, 0 4' />
-        </marker>
-      </defs>
-      <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
-            stroke='black' />
-      <circle cx='20' cy='20' r='7' fill='turquoise' />
-      <circle cx='40' cy='20' r='7' fill='turquoise' />
       <circle cx='80' cy='20' r='7' fill='turquoise' />
       <circle cx='100' cy='20' r='7' fill='turquoise' />
       <circle cx='20' cy='40' r='7' fill='turquoise' />
+      <circle cx='40' cy='40' r='7' fill='turquoise' />
       <circle cx='60' cy='40' r='7' fill='turquoise' />
       <circle cx='20' cy='60' r='7' fill='turquoise' />
       <circle cx='40' cy='60' r='7' fill='turquoise' />
       <circle cx='20' cy='80' r='7' fill='turquoise' />
-      <circle cx='40' cy='80' r='7' fill='turquoise' />
-      <circle cx='140' cy='120' r='7' fill='red' />
       <circle cx='180' cy='120' r='7' fill='red' />
+      <circle cx='140' cy='140' r='7' fill='red' />
+      <circle cx='160' cy='140' r='7' fill='red' />
       <circle cx='180' cy='140' r='7' fill='red' />
       <circle cx='140' cy='160' r='7' fill='red' />
       <circle cx='160' cy='160' r='7' fill='red' />
       <circle cx='180' cy='160' r='7' fill='red' />
       <circle cx='120' cy='180' r='7' fill='red' />
-      <circle cx='140' cy='180' r='7' fill='red' />
       <circle cx='160' cy='180' r='7' fill='red' />
       <circle cx='180' cy='180' r='7' fill='red' />
     </svg>
@@ -1040,141 +981,21 @@
             stroke='black' />
       <circle cx='20' cy='20' r='7' fill='turquoise' />
       <circle cx='40' cy='20' r='7' fill='turquoise' />
-      <circle cx='60' cy='20' r='7' fill='turquoise' />
+      <circle cx='80' cy='20' r='7' fill='turquoise' />
       <circle cx='20' cy='40' r='7' fill='turquoise' />
       <circle cx='40' cy='40' r='7' fill='turquoise' />
       <circle cx='60' cy='40' r='7' fill='turquoise' />
       <circle cx='20' cy='60' r='7' fill='turquoise' />
       <circle cx='40' cy='60' r='7' fill='turquoise' />
       <circle cx='80' cy='60' r='7' fill='turquoise' />
-      <circle cx='40' cy='80' r='7' fill='turquoise' />
-      <circle cx='180' cy='100' r='7' fill='red' />
+      <circle cx='20' cy='80' r='7' fill='turquoise' />
+      <circle cx='180' cy='120' r='7' fill='red' />
       <circle cx='160' cy='140' r='7' fill='red' />
       <circle cx='180' cy='140' r='7' fill='red' />
       <circle cx='140' cy='160' r='7' fill='red' />
       <circle cx='160' cy='160' r='7' fill='red' />
       <circle cx='180' cy='160' r='7' fill='red' />
       <circle cx='100' cy='180' r='7' fill='red' />
-      <circle cx='140' cy='180' r='7' fill='red' />
-      <circle cx='160' cy='180' r='7' fill='red' />
-      <circle cx='180' cy='180' r='7' fill='red' />
-    </svg>
-    <svg height='200' width='200'>
-      <defs>
-        <marker id='arrowhead' markerWidth='3' markerHeight='4'
-                refX='3' refY='2' orient='auto'>
-          <polygon points='0 0, 3 2, 0 4' />
-        </marker>
-      </defs>
-      <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
-            stroke='black' />
-      <circle cx='20' cy='20' r='7' fill='turquoise' />
-      <circle cx='40' cy='20' r='7' fill='turquoise' />
-      <circle cx='80' cy='20' r='7' fill='turquoise' />
-      <circle cx='100' cy='20' r='7' fill='turquoise' />
-      <circle cx='20' cy='40' r='7' fill='turquoise' />
-      <circle cx='40' cy='40' r='7' fill='turquoise' />
-      <circle cx='80' cy='40' r='7' fill='turquoise' />
-      <circle cx='20' cy='60' r='7' fill='turquoise' />
-      <circle cx='40' cy='60' r='7' fill='turquoise' />
-      <circle cx='40' cy='80' r='7' fill='turquoise' />
-      <circle cx='160' cy='120' r='7' fill='red' />
-      <circle cx='160' cy='140' r='7' fill='red' />
-      <circle cx='180' cy='140' r='7' fill='red' />
-      <circle cx='100' cy='160' r='7' fill='red' />
-      <circle cx='140' cy='160' r='7' fill='red' />
-      <circle cx='180' cy='160' r='7' fill='red' />
-      <circle cx='120' cy='180' r='7' fill='red' />
-      <circle cx='140' cy='180' r='7' fill='red' />
-      <circle cx='160' cy='180' r='7' fill='red' />
-      <circle cx='180' cy='180' r='7' fill='red' />
-    </svg>
-    <svg height='200' width='200'>
-      <defs>
-        <marker id='arrowhead' markerWidth='3' markerHeight='4'
-                refX='3' refY='2' orient='auto'>
-          <polygon points='0 0, 3 2, 0 4' />
-        </marker>
-      </defs>
-      <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
-            stroke='black' />
-      <circle cx='40' cy='20' r='7' fill='turquoise' />
-      <circle cx='80' cy='20' r='7' fill='turquoise' />
-      <circle cx='20' cy='40' r='7' fill='turquoise' />
-      <circle cx='40' cy='40' r='7' fill='turquoise' />
-      <circle cx='60' cy='40' r='7' fill='turquoise' />
-      <circle cx='80' cy='40' r='7' fill='turquoise' />
-      <circle cx='20' cy='60' r='7' fill='turquoise' />
-      <circle cx='60' cy='60' r='7' fill='turquoise' />
-      <circle cx='20' cy='80' r='7' fill='turquoise' />
-      <circle cx='40' cy='80' r='7' fill='turquoise' />
-      <circle cx='140' cy='120' r='7' fill='red' />
-      <circle cx='160' cy='120' r='7' fill='red' />
-      <circle cx='160' cy='140' r='7' fill='red' />
-      <circle cx='140' cy='160' r='7' fill='red' />
-      <circle cx='160' cy='160' r='7' fill='red' />
-      <circle cx='180' cy='160' r='7' fill='red' />
-      <circle cx='120' cy='180' r='7' fill='red' />
-      <circle cx='140' cy='180' r='7' fill='red' />
-      <circle cx='160' cy='180' r='7' fill='red' />
-      <circle cx='180' cy='180' r='7' fill='red' />
-    </svg>
-    <svg height='200' width='200'>
-      <defs>
-        <marker id='arrowhead' markerWidth='3' markerHeight='4'
-                refX='3' refY='2' orient='auto'>
-          <polygon points='0 0, 3 2, 0 4' />
-        </marker>
-      </defs>
-      <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
-            stroke='black' />
-      <circle cx='20' cy='20' r='7' fill='turquoise' />
-      <circle cx='80' cy='20' r='7' fill='turquoise' />
-      <circle cx='20' cy='40' r='7' fill='turquoise' />
-      <circle cx='40' cy='40' r='7' fill='turquoise' />
-      <circle cx='20' cy='60' r='7' fill='turquoise' />
-      <circle cx='60' cy='60' r='7' fill='turquoise' />
-      <circle cx='20' cy='80' r='7' fill='turquoise' />
-      <circle cx='40' cy='80' r='7' fill='turquoise' />
-      <circle cx='60' cy='80' r='7' fill='turquoise' />
-      <circle cx='40' cy='100' r='7' fill='turquoise' />
-      <circle cx='180' cy='120' r='7' fill='red' />
-      <circle cx='140' cy='140' r='7' fill='red' />
-      <circle cx='160' cy='140' r='7' fill='red' />
-      <circle cx='180' cy='140' r='7' fill='red' />
-      <circle cx='120' cy='160' r='7' fill='red' />
-      <circle cx='180' cy='160' r='7' fill='red' />
-      <circle cx='80' cy='180' r='7' fill='red' />
-      <circle cx='140' cy='180' r='7' fill='red' />
-      <circle cx='160' cy='180' r='7' fill='red' />
-      <circle cx='180' cy='180' r='7' fill='red' />
-    </svg>
-    <svg height='200' width='200'>
-      <defs>
-        <marker id='arrowhead' markerWidth='3' markerHeight='4'
-                refX='3' refY='2' orient='auto'>
-          <polygon points='0 0, 3 2, 0 4' />
-        </marker>
-      </defs>
-      <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
-            stroke='black' />
-      <circle cx='80' cy='20' r='7' fill='turquoise' />
-      <circle cx='100' cy='20' r='7' fill='turquoise' />
-      <circle cx='20' cy='40' r='7' fill='turquoise' />
-      <circle cx='40' cy='40' r='7' fill='turquoise' />
-      <circle cx='60' cy='40' r='7' fill='turquoise' />
-      <circle cx='20' cy='60' r='7' fill='turquoise' />
-      <circle cx='40' cy='60' r='7' fill='turquoise' />
-      <circle cx='60' cy='60' r='7' fill='turquoise' />
-      <circle cx='20' cy='80' r='7' fill='turquoise' />
-      <circle cx='20' cy='100' r='7' fill='turquoise' />
-      <circle cx='140' cy='80' r='7' fill='red' />
-      <circle cx='140' cy='100' r='7' fill='red' />
-      <circle cx='160' cy='140' r='7' fill='red' />
-      <circle cx='180' cy='140' r='7' fill='red' />
-      <circle cx='140' cy='160' r='7' fill='red' />
-      <circle cx='160' cy='160' r='7' fill='red' />
-      <circle cx='180' cy='160' r='7' fill='red' />
       <circle cx='120' cy='180' r='7' fill='red' />
       <circle cx='160' cy='180' r='7' fill='red' />
       <circle cx='180' cy='180' r='7' fill='red' />
@@ -1190,81 +1011,21 @@
             stroke='black' />
       <circle cx='20' cy='20' r='7' fill='turquoise' />
       <circle cx='60' cy='20' r='7' fill='turquoise' />
-      <circle cx='20' cy='40' r='7' fill='turquoise' />
-      <circle cx='40' cy='40' r='7' fill='turquoise' />
-      <circle cx='80' cy='40' r='7' fill='turquoise' />
-      <circle cx='20' cy='60' r='7' fill='turquoise' />
-      <circle cx='40' cy='60' r='7' fill='turquoise' />
-      <circle cx='20' cy='80' r='7' fill='turquoise' />
-      <circle cx='60' cy='80' r='7' fill='turquoise' />
-      <circle cx='80' cy='100' r='7' fill='turquoise' />
-      <circle cx='180' cy='120' r='7' fill='red' />
-      <circle cx='120' cy='140' r='7' fill='red' />
-      <circle cx='160' cy='140' r='7' fill='red' />
-      <circle cx='100' cy='160' r='7' fill='red' />
-      <circle cx='120' cy='160' r='7' fill='red' />
-      <circle cx='140' cy='160' r='7' fill='red' />
-      <circle cx='180' cy='160' r='7' fill='red' />
-      <circle cx='100' cy='180' r='7' fill='red' />
-      <circle cx='160' cy='180' r='7' fill='red' />
-      <circle cx='180' cy='180' r='7' fill='red' />
-    </svg>
-    <svg height='200' width='200'>
-      <defs>
-        <marker id='arrowhead' markerWidth='3' markerHeight='4'
-                refX='3' refY='2' orient='auto'>
-          <polygon points='0 0, 3 2, 0 4' />
-        </marker>
-      </defs>
-      <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
-            stroke='black' />
-      <circle cx='40' cy='20' r='7' fill='turquoise' />
-      <circle cx='80' cy='20' r='7' fill='turquoise' />
-      <circle cx='20' cy='40' r='7' fill='turquoise' />
-      <circle cx='40' cy='40' r='7' fill='turquoise' />
-      <circle cx='60' cy='40' r='7' fill='turquoise' />
-      <circle cx='20' cy='60' r='7' fill='turquoise' />
-      <circle cx='60' cy='60' r='7' fill='turquoise' />
-      <circle cx='20' cy='80' r='7' fill='turquoise' />
-      <circle cx='20' cy='140' r='7' fill='turquoise' />
-      <circle cx='140' cy='160' r='7' fill='turquoise' />
-      <circle cx='160' cy='140' r='7' fill='red' />
-      <circle cx='180' cy='140' r='7' fill='red' />
-      <circle cx='40' cy='160' r='7' fill='red' />
-      <circle cx='80' cy='160' r='7' fill='red' />
-      <circle cx='120' cy='160' r='7' fill='red' />
-      <circle cx='160' cy='160' r='7' fill='red' />
-      <circle cx='120' cy='180' r='7' fill='red' />
-      <circle cx='140' cy='180' r='7' fill='red' />
-      <circle cx='160' cy='180' r='7' fill='red' />
-      <circle cx='180' cy='180' r='7' fill='red' />
-    </svg>
-    <svg height='200' width='200'>
-      <defs>
-        <marker id='arrowhead' markerWidth='3' markerHeight='4'
-                refX='3' refY='2' orient='auto'>
-          <polygon points='0 0, 3 2, 0 4' />
-        </marker>
-      </defs>
-      <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
-            stroke='black' />
       <circle cx='80' cy='20' r='7' fill='turquoise' />
       <circle cx='100' cy='20' r='7' fill='turquoise' />
       <circle cx='20' cy='40' r='7' fill='turquoise' />
       <circle cx='40' cy='40' r='7' fill='turquoise' />
+      <circle cx='60' cy='40' r='7' fill='turquoise' />
       <circle cx='20' cy='60' r='7' fill='turquoise' />
-      <circle cx='60' cy='60' r='7' fill='turquoise' />
+      <circle cx='40' cy='60' r='7' fill='turquoise' />
       <circle cx='20' cy='80' r='7' fill='turquoise' />
-      <circle cx='60' cy='80' r='7' fill='turquoise' />
-      <circle cx='80' cy='80' r='7' fill='turquoise' />
-      <circle cx='120' cy='180' r='7' fill='turquoise' />
-      <circle cx='80' cy='120' r='7' fill='red' />
       <circle cx='180' cy='120' r='7' fill='red' />
-      <circle cx='100' cy='140' r='7' fill='red' />
-      <circle cx='120' cy='140' r='7' fill='red' />
+      <circle cx='140' cy='140' r='7' fill='red' />
       <circle cx='160' cy='140' r='7' fill='red' />
+      <circle cx='180' cy='140' r='7' fill='red' />
       <circle cx='160' cy='160' r='7' fill='red' />
       <circle cx='180' cy='160' r='7' fill='red' />
+      <circle cx='100' cy='180' r='7' fill='red' />
       <circle cx='140' cy='180' r='7' fill='red' />
       <circle cx='160' cy='180' r='7' fill='red' />
       <circle cx='180' cy='180' r='7' fill='red' />
@@ -1280,19 +1041,19 @@
             stroke='black' />
       <circle cx='20' cy='20' r='7' fill='turquoise' />
       <circle cx='40' cy='20' r='7' fill='turquoise' />
+      <circle cx='60' cy='20' r='7' fill='turquoise' />
+      <circle cx='100' cy='20' r='7' fill='turquoise' />
       <circle cx='20' cy='40' r='7' fill='turquoise' />
       <circle cx='60' cy='40' r='7' fill='turquoise' />
-      <circle cx='120' cy='40' r='7' fill='turquoise' />
+      <circle cx='20' cy='60' r='7' fill='turquoise' />
       <circle cx='40' cy='60' r='7' fill='turquoise' />
-      <circle cx='100' cy='60' r='7' fill='turquoise' />
-      <circle cx='20' cy='100' r='7' fill='turquoise' />
-      <circle cx='20' cy='120' r='7' fill='turquoise' />
-      <circle cx='120' cy='180' r='7' fill='turquoise' />
-      <circle cx='100' cy='40' r='7' fill='red' />
-      <circle cx='120' cy='80' r='7' fill='red' />
-      <circle cx='140' cy='100' r='7' fill='red' />
-      <circle cx='160' cy='120' r='7' fill='red' />
+      <circle cx='20' cy='80' r='7' fill='turquoise' />
+      <circle cx='60' cy='80' r='7' fill='turquoise' />
+      <circle cx='180' cy='120' r='7' fill='red' />
+      <circle cx='120' cy='140' r='7' fill='red' />
+      <circle cx='160' cy='140' r='7' fill='red' />
       <circle cx='180' cy='140' r='7' fill='red' />
+      <circle cx='120' cy='160' r='7' fill='red' />
       <circle cx='140' cy='160' r='7' fill='red' />
       <circle cx='160' cy='160' r='7' fill='red' />
       <circle cx='180' cy='160' r='7' fill='red' />
@@ -1310,84 +1071,144 @@
             stroke='black' />
       <circle cx='20' cy='20' r='7' fill='turquoise' />
       <circle cx='40' cy='20' r='7' fill='turquoise' />
+      <circle cx='80' cy='20' r='7' fill='turquoise' />
+      <circle cx='20' cy='40' r='7' fill='turquoise' />
+      <circle cx='60' cy='40' r='7' fill='turquoise' />
+      <circle cx='20' cy='60' r='7' fill='turquoise' />
+      <circle cx='40' cy='60' r='7' fill='turquoise' />
+      <circle cx='20' cy='80' r='7' fill='turquoise' />
+      <circle cx='60' cy='80' r='7' fill='turquoise' />
+      <circle cx='80' cy='80' r='7' fill='turquoise' />
+      <circle cx='180' cy='100' r='7' fill='red' />
+      <circle cx='160' cy='120' r='7' fill='red' />
+      <circle cx='180' cy='120' r='7' fill='red' />
+      <circle cx='160' cy='140' r='7' fill='red' />
+      <circle cx='180' cy='140' r='7' fill='red' />
+      <circle cx='140' cy='160' r='7' fill='red' />
+      <circle cx='180' cy='160' r='7' fill='red' />
+      <circle cx='120' cy='180' r='7' fill='red' />
+      <circle cx='140' cy='180' r='7' fill='red' />
+      <circle cx='160' cy='180' r='7' fill='red' />
+    </svg>
+    <svg height='200' width='200'>
+      <defs>
+        <marker id='arrowhead' markerWidth='3' markerHeight='4'
+                refX='3' refY='2' orient='auto'>
+          <polygon points='0 0, 3 2, 0 4' />
+        </marker>
+      </defs>
+      <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
+            stroke='black' />
+      <circle cx='20' cy='20' r='7' fill='turquoise' />
+      <circle cx='40' cy='20' r='7' fill='turquoise' />
+      <circle cx='80' cy='20' r='7' fill='turquoise' />
+      <circle cx='100' cy='20' r='7' fill='turquoise' />
+      <circle cx='20' cy='40' r='7' fill='turquoise' />
+      <circle cx='60' cy='40' r='7' fill='turquoise' />
+      <circle cx='80' cy='40' r='7' fill='turquoise' />
+      <circle cx='20' cy='60' r='7' fill='turquoise' />
+      <circle cx='20' cy='80' r='7' fill='turquoise' />
+      <circle cx='60' cy='80' r='7' fill='turquoise' />
+      <circle cx='180' cy='120' r='7' fill='red' />
+      <circle cx='140' cy='140' r='7' fill='red' />
+      <circle cx='160' cy='140' r='7' fill='red' />
+      <circle cx='180' cy='140' r='7' fill='red' />
+      <circle cx='120' cy='160' r='7' fill='red' />
+      <circle cx='160' cy='160' r='7' fill='red' />
+      <circle cx='180' cy='160' r='7' fill='red' />
+      <circle cx='100' cy='180' r='7' fill='red' />
+      <circle cx='120' cy='180' r='7' fill='red' />
+      <circle cx='160' cy='180' r='7' fill='red' />
+    </svg>
+    <svg height='200' width='200'>
+      <defs>
+        <marker id='arrowhead' markerWidth='3' markerHeight='4'
+                refX='3' refY='2' orient='auto'>
+          <polygon points='0 0, 3 2, 0 4' />
+        </marker>
+      </defs>
+      <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
+            stroke='black' />
+      <circle cx='20' cy='20' r='7' fill='turquoise' />
+      <circle cx='60' cy='20' r='7' fill='turquoise' />
+      <circle cx='20' cy='40' r='7' fill='turquoise' />
+      <circle cx='40' cy='40' r='7' fill='turquoise' />
+      <circle cx='60' cy='40' r='7' fill='turquoise' />
+      <circle cx='80' cy='40' r='7' fill='turquoise' />
+      <circle cx='20' cy='60' r='7' fill='turquoise' />
+      <circle cx='40' cy='60' r='7' fill='turquoise' />
+      <circle cx='40' cy='80' r='7' fill='turquoise' />
+      <circle cx='40' cy='100' r='7' fill='turquoise' />
+      <circle cx='140' cy='100' r='7' fill='red' />
+      <circle cx='140' cy='120' r='7' fill='red' />
+      <circle cx='140' cy='140' r='7' fill='red' />
+      <circle cx='160' cy='140' r='7' fill='red' />
+      <circle cx='140' cy='160' r='7' fill='red' />
+      <circle cx='160' cy='160' r='7' fill='red' />
+      <circle cx='180' cy='160' r='7' fill='red' />
+      <circle cx='120' cy='180' r='7' fill='red' />
+      <circle cx='140' cy='180' r='7' fill='red' />
+      <circle cx='160' cy='180' r='7' fill='red' />
+    </svg>
+    <svg height='200' width='200'>
+      <defs>
+        <marker id='arrowhead' markerWidth='3' markerHeight='4'
+                refX='3' refY='2' orient='auto'>
+          <polygon points='0 0, 3 2, 0 4' />
+        </marker>
+      </defs>
+      <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
+            stroke='black' />
+      <circle cx='20' cy='20' r='7' fill='turquoise' />
+      <circle cx='60' cy='20' r='7' fill='turquoise' />
+      <circle cx='20' cy='40' r='7' fill='turquoise' />
+      <circle cx='40' cy='40' r='7' fill='turquoise' />
+      <circle cx='60' cy='40' r='7' fill='turquoise' />
+      <circle cx='100' cy='40' r='7' fill='turquoise' />
+      <circle cx='20' cy='60' r='7' fill='turquoise' />
+      <circle cx='40' cy='60' r='7' fill='turquoise' />
+      <circle cx='120' cy='60' r='7' fill='turquoise' />
+      <circle cx='20' cy='80' r='7' fill='turquoise' />
+      <circle cx='160' cy='120' r='7' fill='red' />
+      <circle cx='180' cy='120' r='7' fill='red' />
+      <circle cx='120' cy='140' r='7' fill='red' />
+      <circle cx='160' cy='140' r='7' fill='red' />
+      <circle cx='180' cy='140' r='7' fill='red' />
+      <circle cx='120' cy='160' r='7' fill='red' />
+      <circle cx='180' cy='160' r='7' fill='red' />
+      <circle cx='100' cy='180' r='7' fill='red' />
+      <circle cx='140' cy='180' r='7' fill='red' />
+      <circle cx='180' cy='180' r='7' fill='red' />
+    </svg>
+    <svg height='200' width='200'>
+      <defs>
+        <marker id='arrowhead' markerWidth='3' markerHeight='4'
+                refX='3' refY='2' orient='auto'>
+          <polygon points='0 0, 3 2, 0 4' />
+        </marker>
+      </defs>
+      <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
+            stroke='black' />
+      <circle cx='20' cy='20' r='7' fill='turquoise' />
+      <circle cx='80' cy='20' r='7' fill='turquoise' />
       <circle cx='20' cy='40' r='7' fill='turquoise' />
       <circle cx='60' cy='40' r='7' fill='turquoise' />
       <circle cx='80' cy='40' r='7' fill='turquoise' />
       <circle cx='20' cy='60' r='7' fill='turquoise' />
       <circle cx='40' cy='60' r='7' fill='turquoise' />
-      <circle cx='20' cy='80' r='7' fill='turquoise' />
-      <circle cx='160' cy='140' r='7' fill='turquoise' />
-      <circle cx='140' cy='180' r='7' fill='turquoise' />
-      <circle cx='120' cy='80' r='7' fill='red' />
-      <circle cx='140' cy='120' r='7' fill='red' />
-      <circle cx='180' cy='120' r='7' fill='red' />
-      <circle cx='180' cy='140' r='7' fill='red' />
-      <circle cx='140' cy='160' r='7' fill='red' />
-      <circle cx='160' cy='160' r='7' fill='red' />
-      <circle cx='180' cy='160' r='7' fill='red' />
-      <circle cx='100' cy='180' r='7' fill='red' />
-      <circle cx='160' cy='180' r='7' fill='red' />
-      <circle cx='180' cy='180' r='7' fill='red' />
-    </svg>
-    <svg height='200' width='200'>
-      <defs>
-        <marker id='arrowhead' markerWidth='3' markerHeight='4'
-                refX='3' refY='2' orient='auto'>
-          <polygon points='0 0, 3 2, 0 4' />
-        </marker>
-      </defs>
-      <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
-            stroke='black' />
-      <circle cx='40' cy='20' r='7' fill='turquoise' />
-      <circle cx='80' cy='20' r='7' fill='turquoise' />
-      <circle cx='20' cy='40' r='7' fill='turquoise' />
-      <circle cx='20' cy='60' r='7' fill='turquoise' />
-      <circle cx='120' cy='60' r='7' fill='turquoise' />
-      <circle cx='140' cy='60' r='7' fill='turquoise' />
-      <circle cx='20' cy='80' r='7' fill='turquoise' />
+      <circle cx='80' cy='60' r='7' fill='turquoise' />
+      <circle cx='100' cy='60' r='7' fill='turquoise' />
       <circle cx='40' cy='80' r='7' fill='turquoise' />
-      <circle cx='180' cy='120' r='7' fill='turquoise' />
-      <circle cx='180' cy='180' r='7' fill='turquoise' />
-      <circle cx='120' cy='40' r='7' fill='red' />
-      <circle cx='140' cy='100' r='7' fill='red' />
+      <circle cx='140' cy='60' r='7' fill='red' />
+      <circle cx='140' cy='80' r='7' fill='red' />
       <circle cx='160' cy='100' r='7' fill='red' />
       <circle cx='160' cy='120' r='7' fill='red' />
-      <circle cx='160' cy='140' r='7' fill='red' />
+      <circle cx='180' cy='120' r='7' fill='red' />
       <circle cx='140' cy='160' r='7' fill='red' />
+      <circle cx='160' cy='160' r='7' fill='red' />
       <circle cx='180' cy='160' r='7' fill='red' />
       <circle cx='120' cy='180' r='7' fill='red' />
       <circle cx='140' cy='180' r='7' fill='red' />
-      <circle cx='160' cy='180' r='7' fill='red' />
-    </svg>
-    <svg height='200' width='200'>
-      <defs>
-        <marker id='arrowhead' markerWidth='3' markerHeight='4'
-                refX='3' refY='2' orient='auto'>
-          <polygon points='0 0, 3 2, 0 4' />
-        </marker>
-      </defs>
-      <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
-            stroke='black' />
-      <circle cx='80' cy='20' r='7' fill='turquoise' />
-      <circle cx='20' cy='40' r='7' fill='turquoise' />
-      <circle cx='60' cy='40' r='7' fill='turquoise' />
-      <circle cx='20' cy='60' r='7' fill='turquoise' />
-      <circle cx='40' cy='60' r='7' fill='turquoise' />
-      <circle cx='60' cy='80' r='7' fill='turquoise' />
-      <circle cx='80' cy='100' r='7' fill='turquoise' />
-      <circle cx='60' cy='140' r='7' fill='turquoise' />
-      <circle cx='160' cy='160' r='7' fill='turquoise' />
-      <circle cx='180' cy='180' r='7' fill='turquoise' />
-      <circle cx='100' cy='120' r='7' fill='red' />
-      <circle cx='180' cy='120' r='7' fill='red' />
-      <circle cx='80' cy='140' r='7' fill='red' />
-      <circle cx='120' cy='140' r='7' fill='red' />
-      <circle cx='160' cy='140' r='7' fill='red' />
-      <circle cx='140' cy='160' r='7' fill='red' />
-      <circle cx='180' cy='160' r='7' fill='red' />
-      <circle cx='80' cy='180' r='7' fill='red' />
-      <circle cx='120' cy='180' r='7' fill='red' />
-      <circle cx='160' cy='180' r='7' fill='red' />
     </svg>
     <svg height='200' width='200'>
       <defs>
@@ -1399,24 +1220,24 @@
       <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
             stroke='black' />
       <circle cx='20' cy='20' r='7' fill='turquoise' />
+      <circle cx='60' cy='20' r='7' fill='turquoise' />
       <circle cx='80' cy='20' r='7' fill='turquoise' />
-      <circle cx='60' cy='60' r='7' fill='turquoise' />
+      <circle cx='20' cy='40' r='7' fill='turquoise' />
+      <circle cx='60' cy='40' r='7' fill='turquoise' />
+      <circle cx='20' cy='60' r='7' fill='turquoise' />
+      <circle cx='40' cy='60' r='7' fill='turquoise' />
       <circle cx='20' cy='80' r='7' fill='turquoise' />
-      <circle cx='80' cy='80' r='7' fill='turquoise' />
-      <circle cx='20' cy='100' r='7' fill='turquoise' />
-      <circle cx='100' cy='120' r='7' fill='turquoise' />
-      <circle cx='160' cy='140' r='7' fill='turquoise' />
-      <circle cx='180' cy='160' r='7' fill='turquoise' />
-      <circle cx='160' cy='180' r='7' fill='turquoise' />
-      <circle cx='40' cy='40' r='7' fill='red' />
-      <circle cx='100' cy='100' r='7' fill='red' />
+      <circle cx='40' cy='80' r='7' fill='turquoise' />
+      <circle cx='180' cy='120' r='7' fill='turquoise' />
+      <circle cx='80' cy='120' r='7' fill='red' />
       <circle cx='120' cy='120' r='7' fill='red' />
-      <circle cx='180' cy='120' r='7' fill='red' />
-      <circle cx='140' cy='140' r='7' fill='red' />
+      <circle cx='160' cy='120' r='7' fill='red' />
+      <circle cx='160' cy='140' r='7' fill='red' />
       <circle cx='180' cy='140' r='7' fill='red' />
-      <circle cx='120' cy='160' r='7' fill='red' />
       <circle cx='160' cy='160' r='7' fill='red' />
+      <circle cx='120' cy='180' r='7' fill='red' />
       <circle cx='140' cy='180' r='7' fill='red' />
+      <circle cx='160' cy='180' r='7' fill='red' />
       <circle cx='180' cy='180' r='7' fill='red' />
     </svg>
     <svg height='200' width='200'>
@@ -1428,85 +1249,25 @@
       </defs>
       <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
             stroke='black' />
-      <circle cx='20' cy='40' r='7' fill='turquoise' />
-      <circle cx='60' cy='40' r='7' fill='turquoise' />
-      <circle cx='40' cy='60' r='7' fill='turquoise' />
-      <circle cx='80' cy='60' r='7' fill='turquoise' />
-      <circle cx='100' cy='60' r='7' fill='turquoise' />
-      <circle cx='20' cy='80' r='7' fill='turquoise' />
-      <circle cx='140' cy='140' r='7' fill='turquoise' />
-      <circle cx='160' cy='160' r='7' fill='turquoise' />
-      <circle cx='140' cy='180' r='7' fill='turquoise' />
-      <circle cx='180' cy='180' r='7' fill='turquoise' />
-      <circle cx='80' cy='100' r='7' fill='red' />
-      <circle cx='180' cy='100' r='7' fill='red' />
-      <circle cx='100' cy='120' r='7' fill='red' />
-      <circle cx='180' cy='120' r='7' fill='red' />
-      <circle cx='120' cy='140' r='7' fill='red' />
-      <circle cx='100' cy='160' r='7' fill='red' />
-      <circle cx='140' cy='160' r='7' fill='red' />
-      <circle cx='180' cy='160' r='7' fill='red' />
-      <circle cx='100' cy='180' r='7' fill='red' />
-      <circle cx='160' cy='180' r='7' fill='red' />
-    </svg>
-    <svg height='200' width='200'>
-      <defs>
-        <marker id='arrowhead' markerWidth='3' markerHeight='4'
-                refX='3' refY='2' orient='auto'>
-          <polygon points='0 0, 3 2, 0 4' />
-        </marker>
-      </defs>
-      <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
-            stroke='black' />
-      <circle cx='40' cy='20' r='7' fill='turquoise' />
-      <circle cx='20' cy='40' r='7' fill='turquoise' />
-      <circle cx='40' cy='60' r='7' fill='turquoise' />
-      <circle cx='20' cy='80' r='7' fill='turquoise' />
-      <circle cx='80' cy='80' r='7' fill='turquoise' />
-      <circle cx='180' cy='120' r='7' fill='turquoise' />
-      <circle cx='160' cy='140' r='7' fill='turquoise' />
-      <circle cx='180' cy='160' r='7' fill='turquoise' />
-      <circle cx='100' cy='180' r='7' fill='turquoise' />
-      <circle cx='140' cy='180' r='7' fill='turquoise' />
-      <circle cx='60' cy='60' r='7' fill='red' />
-      <circle cx='100' cy='100' r='7' fill='red' />
-      <circle cx='120' cy='120' r='7' fill='red' />
-      <circle cx='160' cy='120' r='7' fill='red' />
-      <circle cx='140' cy='140' r='7' fill='red' />
-      <circle cx='180' cy='140' r='7' fill='red' />
-      <circle cx='140' cy='160' r='7' fill='red' />
-      <circle cx='160' cy='160' r='7' fill='red' />
-      <circle cx='120' cy='180' r='7' fill='red' />
-      <circle cx='160' cy='180' r='7' fill='red' />
-    </svg>
-    <svg height='200' width='200'>
-      <defs>
-        <marker id='arrowhead' markerWidth='3' markerHeight='4'
-                refX='3' refY='2' orient='auto'>
-          <polygon points='0 0, 3 2, 0 4' />
-        </marker>
-      </defs>
-      <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
-            stroke='black' />
       <circle cx='20' cy='20' r='7' fill='turquoise' />
+      <circle cx='40' cy='20' r='7' fill='turquoise' />
       <circle cx='100' cy='20' r='7' fill='turquoise' />
       <circle cx='120' cy='20' r='7' fill='turquoise' />
+      <circle cx='20' cy='40' r='7' fill='turquoise' />
+      <circle cx='40' cy='40' r='7' fill='turquoise' />
+      <circle cx='100' cy='40' r='7' fill='turquoise' />
       <circle cx='20' cy='60' r='7' fill='turquoise' />
-      <circle cx='40' cy='80' r='7' fill='turquoise' />
+      <circle cx='20' cy='80' r='7' fill='turquoise' />
       <circle cx='40' cy='100' r='7' fill='turquoise' />
-      <circle cx='180' cy='120' r='7' fill='turquoise' />
-      <circle cx='140' cy='160' r='7' fill='turquoise' />
-      <circle cx='180' cy='160' r='7' fill='turquoise' />
-      <circle cx='120' cy='180' r='7' fill='turquoise' />
-      <circle cx='40' cy='40' r='7' fill='red' />
-      <circle cx='60' cy='100' r='7' fill='red' />
-      <circle cx='80' cy='120' r='7' fill='red' />
-      <circle cx='100' cy='140' r='7' fill='red' />
-      <circle cx='140' cy='140' r='7' fill='red' />
-      <circle cx='180' cy='140' r='7' fill='red' />
+      <circle cx='80' cy='100' r='7' fill='red' />
+      <circle cx='100' cy='120' r='7' fill='red' />
+      <circle cx='180' cy='120' r='7' fill='red' />
+      <circle cx='120' cy='140' r='7' fill='red' />
+      <circle cx='160' cy='140' r='7' fill='red' />
       <circle cx='120' cy='160' r='7' fill='red' />
-      <circle cx='160' cy='160' r='7' fill='red' />
-      <circle cx='140' cy='180' r='7' fill='red' />
+      <circle cx='140' cy='160' r='7' fill='red' />
+      <circle cx='180' cy='160' r='7' fill='red' />
+      <circle cx='160' cy='180' r='7' fill='red' />
       <circle cx='180' cy='180' r='7' fill='red' />
     </svg>
     <svg height='200' width='200'>
@@ -1518,26 +1279,26 @@
       </defs>
       <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
             stroke='black' />
-      <circle cx='100' cy='20' r='7' fill='turquoise' />
+      <circle cx='40' cy='20' r='7' fill='turquoise' />
       <circle cx='20' cy='40' r='7' fill='turquoise' />
+      <circle cx='40' cy='40' r='7' fill='turquoise' />
       <circle cx='40' cy='60' r='7' fill='turquoise' />
       <circle cx='80' cy='60' r='7' fill='turquoise' />
+      <circle cx='140' cy='60' r='7' fill='turquoise' />
       <circle cx='20' cy='80' r='7' fill='turquoise' />
-      <circle cx='180' cy='120' r='7' fill='turquoise' />
-      <circle cx='160' cy='140' r='7' fill='turquoise' />
-      <circle cx='180' cy='140' r='7' fill='turquoise' />
-      <circle cx='160' cy='160' r='7' fill='turquoise' />
-      <circle cx='180' cy='180' r='7' fill='turquoise' />
-      <circle cx='120' cy='80' r='7' fill='red' />
-      <circle cx='160' cy='80' r='7' fill='red' />
+      <circle cx='100' cy='80' r='7' fill='turquoise' />
+      <circle cx='140' cy='140' r='7' fill='turquoise' />
+      <circle cx='140' cy='180' r='7' fill='turquoise' />
+      <circle cx='140' cy='80' r='7' fill='red' />
       <circle cx='120' cy='100' r='7' fill='red' />
-      <circle cx='180' cy='100' r='7' fill='red' />
       <circle cx='140' cy='120' r='7' fill='red' />
-      <circle cx='160' cy='120' r='7' fill='red' />
-      <circle cx='120' cy='140' r='7' fill='red' />
+      <circle cx='180' cy='120' r='7' fill='red' />
+      <circle cx='160' cy='140' r='7' fill='red' />
+      <circle cx='140' cy='160' r='7' fill='red' />
       <circle cx='180' cy='160' r='7' fill='red' />
       <circle cx='120' cy='180' r='7' fill='red' />
-      <circle cx='140' cy='180' r='7' fill='red' />
+      <circle cx='160' cy='180' r='7' fill='red' />
+      <circle cx='180' cy='180' r='7' fill='red' />
     </svg>
     <svg height='200' width='200'>
       <defs>
@@ -1549,23 +1310,53 @@
       <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
             stroke='black' />
       <circle cx='20' cy='20' r='7' fill='turquoise' />
-      <circle cx='60' cy='60' r='7' fill='turquoise' />
-      <circle cx='40' cy='80' r='7' fill='turquoise' />
-      <circle cx='60' cy='100' r='7' fill='turquoise' />
-      <circle cx='180' cy='120' r='7' fill='turquoise' />
-      <circle cx='160' cy='140' r='7' fill='turquoise' />
-      <circle cx='140' cy='160' r='7' fill='turquoise' />
-      <circle cx='180' cy='160' r='7' fill='turquoise' />
-      <circle cx='80' cy='180' r='7' fill='turquoise' />
-      <circle cx='160' cy='180' r='7' fill='turquoise' />
-      <circle cx='40' cy='40' r='7' fill='red' />
+      <circle cx='40' cy='20' r='7' fill='turquoise' />
+      <circle cx='20' cy='40' r='7' fill='turquoise' />
+      <circle cx='60' cy='40' r='7' fill='turquoise' />
+      <circle cx='20' cy='60' r='7' fill='turquoise' />
+      <circle cx='80' cy='60' r='7' fill='turquoise' />
+      <circle cx='20' cy='80' r='7' fill='turquoise' />
+      <circle cx='80' cy='100' r='7' fill='turquoise' />
+      <circle cx='100' cy='140' r='7' fill='turquoise' />
+      <circle cx='160' cy='160' r='7' fill='turquoise' />
+      <circle cx='100' cy='80' r='7' fill='red' />
       <circle cx='180' cy='100' r='7' fill='red' />
-      <circle cx='80' cy='120' r='7' fill='red' />
-      <circle cx='100' cy='140' r='7' fill='red' />
+      <circle cx='100' cy='120' r='7' fill='red' />
+      <circle cx='120' cy='140' r='7' fill='red' />
+      <circle cx='160' cy='140' r='7' fill='red' />
+      <circle cx='140' cy='160' r='7' fill='red' />
+      <circle cx='180' cy='160' r='7' fill='red' />
+      <circle cx='120' cy='180' r='7' fill='red' />
+      <circle cx='140' cy='180' r='7' fill='red' />
+      <circle cx='160' cy='180' r='7' fill='red' />
+    </svg>
+    <svg height='200' width='200'>
+      <defs>
+        <marker id='arrowhead' markerWidth='3' markerHeight='4'
+                refX='3' refY='2' orient='auto'>
+          <polygon points='0 0, 3 2, 0 4' />
+        </marker>
+      </defs>
+      <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
+            stroke='black' />
+      <circle cx='20' cy='20' r='7' fill='turquoise' />
+      <circle cx='80' cy='20' r='7' fill='turquoise' />
+      <circle cx='60' cy='40' r='7' fill='turquoise' />
+      <circle cx='20' cy='60' r='7' fill='turquoise' />
+      <circle cx='60' cy='60' r='7' fill='turquoise' />
+      <circle cx='60' cy='80' r='7' fill='turquoise' />
+      <circle cx='80' cy='80' r='7' fill='turquoise' />
+      <circle cx='100' cy='80' r='7' fill='turquoise' />
+      <circle cx='120' cy='180' r='7' fill='turquoise' />
+      <circle cx='160' cy='180' r='7' fill='turquoise' />
+      <circle cx='100' cy='120' r='7' fill='red' />
+      <circle cx='120' cy='120' r='7' fill='red' />
+      <circle cx='180' cy='120' r='7' fill='red' />
       <circle cx='140' cy='140' r='7' fill='red' />
+      <circle cx='160' cy='140' r='7' fill='red' />
+      <circle cx='180' cy='140' r='7' fill='red' />
       <circle cx='120' cy='160' r='7' fill='red' />
-      <circle cx='160' cy='160' r='7' fill='red' />
-      <circle cx='100' cy='180' r='7' fill='red' />
+      <circle cx='180' cy='160' r='7' fill='red' />
       <circle cx='140' cy='180' r='7' fill='red' />
       <circle cx='180' cy='180' r='7' fill='red' />
     </svg>
@@ -1578,24 +1369,54 @@
       </defs>
       <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
             stroke='black' />
+      <circle cx='20' cy='20' r='7' fill='turquoise' />
+      <circle cx='40' cy='20' r='7' fill='turquoise' />
+      <circle cx='20' cy='40' r='7' fill='turquoise' />
+      <circle cx='40' cy='40' r='7' fill='turquoise' />
+      <circle cx='40' cy='60' r='7' fill='turquoise' />
+      <circle cx='80' cy='60' r='7' fill='turquoise' />
+      <circle cx='20' cy='80' r='7' fill='turquoise' />
+      <circle cx='140' cy='140' r='7' fill='turquoise' />
+      <circle cx='180' cy='140' r='7' fill='turquoise' />
+      <circle cx='180' cy='160' r='7' fill='turquoise' />
+      <circle cx='100' cy='60' r='7' fill='red' />
+      <circle cx='120' cy='80' r='7' fill='red' />
+      <circle cx='140' cy='100' r='7' fill='red' />
+      <circle cx='160' cy='120' r='7' fill='red' />
+      <circle cx='160' cy='140' r='7' fill='red' />
+      <circle cx='140' cy='160' r='7' fill='red' />
+      <circle cx='160' cy='160' r='7' fill='red' />
+      <circle cx='120' cy='180' r='7' fill='red' />
+      <circle cx='160' cy='180' r='7' fill='red' />
+      <circle cx='180' cy='180' r='7' fill='red' />
+    </svg>
+    <svg height='200' width='200'>
+      <defs>
+        <marker id='arrowhead' markerWidth='3' markerHeight='4'
+                refX='3' refY='2' orient='auto'>
+          <polygon points='0 0, 3 2, 0 4' />
+        </marker>
+      </defs>
+      <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
+            stroke='black' />
+      <circle cx='60' cy='20' r='7' fill='turquoise' />
+      <circle cx='20' cy='40' r='7' fill='turquoise' />
       <circle cx='40' cy='40' r='7' fill='turquoise' />
       <circle cx='20' cy='60' r='7' fill='turquoise' />
-      <circle cx='100' cy='60' r='7' fill='turquoise' />
-      <circle cx='80' cy='100' r='7' fill='turquoise' />
-      <circle cx='180' cy='120' r='7' fill='turquoise' />
-      <circle cx='160' cy='140' r='7' fill='turquoise' />
-      <circle cx='180' cy='140' r='7' fill='turquoise' />
-      <circle cx='140' cy='160' r='7' fill='turquoise' />
+      <circle cx='60' cy='60' r='7' fill='turquoise' />
+      <circle cx='40' cy='100' r='7' fill='turquoise' />
+      <circle cx='60' cy='120' r='7' fill='turquoise' />
       <circle cx='180' cy='160' r='7' fill='turquoise' />
+      <circle cx='120' cy='180' r='7' fill='turquoise' />
       <circle cx='160' cy='180' r='7' fill='turquoise' />
-      <circle cx='60' cy='80' r='7' fill='red' />
-      <circle cx='120' cy='100' r='7' fill='red' />
-      <circle cx='160' cy='100' r='7' fill='red' />
-      <circle cx='120' cy='120' r='7' fill='red' />
-      <circle cx='160' cy='120' r='7' fill='red' />
-      <circle cx='140' cy='140' r='7' fill='red' />
+      <circle cx='80' cy='80' r='7' fill='red' />
+      <circle cx='180' cy='100' r='7' fill='red' />
+      <circle cx='80' cy='120' r='7' fill='red' />
+      <circle cx='180' cy='120' r='7' fill='red' />
+      <circle cx='100' cy='140' r='7' fill='red' />
+      <circle cx='160' cy='140' r='7' fill='red' />
       <circle cx='120' cy='160' r='7' fill='red' />
-      <circle cx='120' cy='180' r='7' fill='red' />
+      <circle cx='160' cy='160' r='7' fill='red' />
       <circle cx='140' cy='180' r='7' fill='red' />
       <circle cx='180' cy='180' r='7' fill='red' />
     </svg>
@@ -1610,24 +1431,24 @@
             stroke='black' />
       <circle cx='40' cy='20' r='7' fill='turquoise' />
       <circle cx='20' cy='40' r='7' fill='turquoise' />
-      <circle cx='60' cy='60' r='7' fill='turquoise' />
-      <circle cx='120' cy='120' r='7' fill='turquoise' />
+      <circle cx='40' cy='60' r='7' fill='turquoise' />
+      <circle cx='20' cy='80' r='7' fill='turquoise' />
+      <circle cx='80' cy='80' r='7' fill='turquoise' />
+      <circle cx='100' cy='80' r='7' fill='turquoise' />
+      <circle cx='100' cy='140' r='7' fill='turquoise' />
       <circle cx='160' cy='140' r='7' fill='turquoise' />
-      <circle cx='140' cy='160' r='7' fill='turquoise' />
-      <circle cx='180' cy='160' r='7' fill='turquoise' />
-      <circle cx='140' cy='180' r='7' fill='turquoise' />
-      <circle cx='160' cy='180' r='7' fill='turquoise' />
+      <circle cx='180' cy='140' r='7' fill='turquoise' />
       <circle cx='180' cy='180' r='7' fill='turquoise' />
-      <circle cx='60' cy='20' r='7' fill='red' />
-      <circle cx='80' cy='40' r='7' fill='red' />
-      <circle cx='80' cy='80' r='7' fill='red' />
       <circle cx='100' cy='100' r='7' fill='red' />
-      <circle cx='180' cy='120' r='7' fill='red' />
+      <circle cx='120' cy='120' r='7' fill='red' />
+      <circle cx='160' cy='120' r='7' fill='red' />
       <circle cx='140' cy='140' r='7' fill='red' />
-      <circle cx='180' cy='140' r='7' fill='red' />
       <circle cx='100' cy='160' r='7' fill='red' />
-      <circle cx='120' cy='160' r='7' fill='red' />
-      <circle cx='160' cy='160' r='7' fill='red' />
+      <circle cx='140' cy='160' r='7' fill='red' />
+      <circle cx='180' cy='160' r='7' fill='red' />
+      <circle cx='120' cy='180' r='7' fill='red' />
+      <circle cx='140' cy='180' r='7' fill='red' />
+      <circle cx='160' cy='180' r='7' fill='red' />
     </svg>
     <svg height='200' width='200'>
       <defs>
@@ -1639,25 +1460,25 @@
       <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
             stroke='black' />
       <circle cx='20' cy='20' r='7' fill='turquoise' />
-      <circle cx='40' cy='40' r='7' fill='turquoise' />
-      <circle cx='20' cy='100' r='7' fill='turquoise' />
+      <circle cx='60' cy='20' r='7' fill='turquoise' />
+      <circle cx='20' cy='40' r='7' fill='turquoise' />
+      <circle cx='20' cy='80' r='7' fill='turquoise' />
+      <circle cx='80' cy='80' r='7' fill='turquoise' />
       <circle cx='180' cy='120' r='7' fill='turquoise' />
+      <circle cx='80' cy='140' r='7' fill='turquoise' />
       <circle cx='160' cy='140' r='7' fill='turquoise' />
-      <circle cx='140' cy='160' r='7' fill='turquoise' />
-      <circle cx='180' cy='160' r='7' fill='turquoise' />
-      <circle cx='120' cy='180' r='7' fill='turquoise' />
+      <circle cx='180' cy='140' r='7' fill='turquoise' />
       <circle cx='160' cy='180' r='7' fill='turquoise' />
-      <circle cx='180' cy='180' r='7' fill='turquoise' />
-      <circle cx='60' cy='60' r='7' fill='red' />
-      <circle cx='80' cy='80' r='7' fill='red' />
-      <circle cx='100' cy='120' r='7' fill='red' />
-      <circle cx='120' cy='120' r='7' fill='red' />
-      <circle cx='160' cy='120' r='7' fill='red' />
-      <circle cx='140' cy='140' r='7' fill='red' />
-      <circle cx='180' cy='140' r='7' fill='red' />
-      <circle cx='100' cy='160' r='7' fill='red' />
+      <circle cx='80' cy='40' r='7' fill='red' />
+      <circle cx='120' cy='100' r='7' fill='red' />
+      <circle cx='160' cy='100' r='7' fill='red' />
+      <circle cx='100' cy='140' r='7' fill='red' />
       <circle cx='120' cy='160' r='7' fill='red' />
+      <circle cx='140' cy='160' r='7' fill='red' />
       <circle cx='160' cy='160' r='7' fill='red' />
+      <circle cx='180' cy='160' r='7' fill='red' />
+      <circle cx='140' cy='180' r='7' fill='red' />
+      <circle cx='180' cy='180' r='7' fill='red' />
     </svg>
     <svg height='200' width='200'>
       <defs>
@@ -1668,26 +1489,56 @@
       </defs>
       <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
             stroke='black' />
+      <circle cx='40' cy='20' r='7' fill='turquoise' />
       <circle cx='20' cy='40' r='7' fill='turquoise' />
       <circle cx='60' cy='40' r='7' fill='turquoise' />
-      <circle cx='80' cy='80' r='7' fill='turquoise' />
+      <circle cx='20' cy='80' r='7' fill='turquoise' />
+      <circle cx='40' cy='80' r='7' fill='turquoise' />
+      <circle cx='40' cy='100' r='7' fill='turquoise' />
       <circle cx='160' cy='140' r='7' fill='turquoise' />
       <circle cx='180' cy='140' r='7' fill='turquoise' />
+      <circle cx='140' cy='180' r='7' fill='turquoise' />
+      <circle cx='180' cy='180' r='7' fill='turquoise' />
+      <circle cx='60' cy='100' r='7' fill='red' />
+      <circle cx='80' cy='120' r='7' fill='red' />
+      <circle cx='100' cy='120' r='7' fill='red' />
+      <circle cx='180' cy='120' r='7' fill='red' />
+      <circle cx='100' cy='140' r='7' fill='red' />
+      <circle cx='140' cy='140' r='7' fill='red' />
+      <circle cx='120' cy='160' r='7' fill='red' />
+      <circle cx='140' cy='160' r='7' fill='red' />
+      <circle cx='180' cy='160' r='7' fill='red' />
+      <circle cx='160' cy='180' r='7' fill='red' />
+    </svg>
+    <svg height='200' width='200'>
+      <defs>
+        <marker id='arrowhead' markerWidth='3' markerHeight='4'
+                refX='3' refY='2' orient='auto'>
+          <polygon points='0 0, 3 2, 0 4' />
+        </marker>
+      </defs>
+      <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
+            stroke='black' />
+      <circle cx='40' cy='20' r='7' fill='turquoise' />
+      <circle cx='20' cy='40' r='7' fill='turquoise' />
+      <circle cx='60' cy='40' r='7' fill='turquoise' />
+      <circle cx='40' cy='60' r='7' fill='turquoise' />
+      <circle cx='40' cy='80' r='7' fill='turquoise' />
+      <circle cx='180' cy='140' r='7' fill='turquoise' />
       <circle cx='140' cy='160' r='7' fill='turquoise' />
-      <circle cx='120' cy='180' r='7' fill='turquoise' />
       <circle cx='140' cy='180' r='7' fill='turquoise' />
       <circle cx='160' cy='180' r='7' fill='turquoise' />
       <circle cx='180' cy='180' r='7' fill='turquoise' />
-      <circle cx='100' cy='40' r='7' fill='red' />
-      <circle cx='60' cy='60' r='7' fill='red' />
-      <circle cx='100' cy='60' r='7' fill='red' />
-      <circle cx='100' cy='100' r='7' fill='red' />
-      <circle cx='140' cy='100' r='7' fill='red' />
-      <circle cx='120' cy='120' r='7' fill='red' />
-      <circle cx='160' cy='120' r='7' fill='red' />
-      <circle cx='140' cy='140' r='7' fill='red' />
+      <circle cx='60' cy='100' r='7' fill='red' />
+      <circle cx='80' cy='120' r='7' fill='red' />
+      <circle cx='180' cy='120' r='7' fill='red' />
+      <circle cx='100' cy='140' r='7' fill='red' />
+      <circle cx='160' cy='140' r='7' fill='red' />
       <circle cx='120' cy='160' r='7' fill='red' />
+      <circle cx='160' cy='160' r='7' fill='red' />
       <circle cx='180' cy='160' r='7' fill='red' />
+      <circle cx='80' cy='180' r='7' fill='red' />
+      <circle cx='100' cy='180' r='7' fill='red' />
     </svg>
     <svg height='200' width='200'>
       <defs>
@@ -1698,25 +1549,115 @@
       </defs>
       <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
             stroke='black' />
+      <circle cx='80' cy='20' r='7' fill='turquoise' />
+      <circle cx='40' cy='40' r='7' fill='turquoise' />
       <circle cx='20' cy='60' r='7' fill='turquoise' />
-      <circle cx='80' cy='80' r='7' fill='turquoise' />
+      <circle cx='60' cy='60' r='7' fill='turquoise' />
+      <circle cx='100' cy='60' r='7' fill='turquoise' />
       <circle cx='180' cy='120' r='7' fill='turquoise' />
       <circle cx='160' cy='140' r='7' fill='turquoise' />
-      <circle cx='180' cy='140' r='7' fill='turquoise' />
       <circle cx='140' cy='160' r='7' fill='turquoise' />
       <circle cx='180' cy='160' r='7' fill='turquoise' />
-      <circle cx='120' cy='180' r='7' fill='turquoise' />
       <circle cx='160' cy='180' r='7' fill='turquoise' />
-      <circle cx='180' cy='180' r='7' fill='turquoise' />
-      <circle cx='80' cy='40' r='7' fill='red' />
+      <circle cx='80' cy='60' r='7' fill='red' />
       <circle cx='120' cy='60' r='7' fill='red' />
       <circle cx='140' cy='80' r='7' fill='red' />
       <circle cx='100' cy='100' r='7' fill='red' />
+      <circle cx='120' cy='120' r='7' fill='red' />
+      <circle cx='140' cy='120' r='7' fill='red' />
+      <circle cx='120' cy='160' r='7' fill='red' />
+      <circle cx='160' cy='160' r='7' fill='red' />
+      <circle cx='140' cy='180' r='7' fill='red' />
+      <circle cx='180' cy='180' r='7' fill='red' />
+    </svg>
+    <svg height='200' width='200'>
+      <defs>
+        <marker id='arrowhead' markerWidth='3' markerHeight='4'
+                refX='3' refY='2' orient='auto'>
+          <polygon points='0 0, 3 2, 0 4' />
+        </marker>
+      </defs>
+      <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
+            stroke='black' />
+      <circle cx='80' cy='20' r='7' fill='turquoise' />
+      <circle cx='20' cy='40' r='7' fill='turquoise' />
+      <circle cx='40' cy='60' r='7' fill='turquoise' />
+      <circle cx='80' cy='80' r='7' fill='turquoise' />
+      <circle cx='180' cy='120' r='7' fill='turquoise' />
+      <circle cx='180' cy='140' r='7' fill='turquoise' />
+      <circle cx='180' cy='160' r='7' fill='turquoise' />
+      <circle cx='140' cy='180' r='7' fill='turquoise' />
+      <circle cx='160' cy='180' r='7' fill='turquoise' />
+      <circle cx='180' cy='180' r='7' fill='turquoise' />
+      <circle cx='60' cy='60' r='7' fill='red' />
+      <circle cx='180' cy='80' r='7' fill='red' />
+      <circle cx='100' cy='100' r='7' fill='red' />
+      <circle cx='180' cy='100' r='7' fill='red' />
+      <circle cx='120' cy='120' r='7' fill='red' />
+      <circle cx='160' cy='120' r='7' fill='red' />
+      <circle cx='160' cy='140' r='7' fill='red' />
+      <circle cx='120' cy='160' r='7' fill='red' />
+      <circle cx='140' cy='160' r='7' fill='red' />
+      <circle cx='160' cy='160' r='7' fill='red' />
+    </svg>
+    <svg height='200' width='200'>
+      <defs>
+        <marker id='arrowhead' markerWidth='3' markerHeight='4'
+                refX='3' refY='2' orient='auto'>
+          <polygon points='0 0, 3 2, 0 4' />
+        </marker>
+      </defs>
+      <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
+            stroke='black' />
+      <circle cx='20' cy='40' r='7' fill='turquoise' />
+      <circle cx='60' cy='40' r='7' fill='turquoise' />
+      <circle cx='40' cy='60' r='7' fill='turquoise' />
+      <circle cx='80' cy='80' r='7' fill='turquoise' />
+      <circle cx='180' cy='120' r='7' fill='turquoise' />
+      <circle cx='160' cy='140' r='7' fill='turquoise' />
+      <circle cx='180' cy='140' r='7' fill='turquoise' />
+      <circle cx='140' cy='180' r='7' fill='turquoise' />
+      <circle cx='160' cy='180' r='7' fill='turquoise' />
+      <circle cx='180' cy='180' r='7' fill='turquoise' />
+      <circle cx='60' cy='60' r='7' fill='red' />
+      <circle cx='100' cy='100' r='7' fill='red' />
+      <circle cx='180' cy='100' r='7' fill='red' />
+      <circle cx='120' cy='120' r='7' fill='red' />
+      <circle cx='140' cy='120' r='7' fill='red' />
+      <circle cx='160' cy='120' r='7' fill='red' />
+      <circle cx='140' cy='140' r='7' fill='red' />
+      <circle cx='120' cy='160' r='7' fill='red' />
+      <circle cx='160' cy='160' r='7' fill='red' />
+      <circle cx='180' cy='160' r='7' fill='red' />
+    </svg>
+    <svg height='200' width='200'>
+      <defs>
+        <marker id='arrowhead' markerWidth='3' markerHeight='4'
+                refX='3' refY='2' orient='auto'>
+          <polygon points='0 0, 3 2, 0 4' />
+        </marker>
+      </defs>
+      <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
+            stroke='black' />
+      <circle cx='20' cy='60' r='7' fill='turquoise' />
+      <circle cx='60' cy='60' r='7' fill='turquoise' />
+      <circle cx='80' cy='80' r='7' fill='turquoise' />
+      <circle cx='180' cy='120' r='7' fill='turquoise' />
+      <circle cx='160' cy='140' r='7' fill='turquoise' />
+      <circle cx='140' cy='160' r='7' fill='turquoise' />
+      <circle cx='180' cy='160' r='7' fill='turquoise' />
+      <circle cx='120' cy='180' r='7' fill='turquoise' />
+      <circle cx='160' cy='180' r='7' fill='turquoise' />
+      <circle cx='180' cy='180' r='7' fill='turquoise' />
+      <circle cx='120' cy='60' r='7' fill='red' />
+      <circle cx='100' cy='80' r='7' fill='red' />
+      <circle cx='140' cy='80' r='7' fill='red' />
       <circle cx='160' cy='100' r='7' fill='red' />
       <circle cx='120' cy='120' r='7' fill='red' />
       <circle cx='160' cy='120' r='7' fill='red' />
       <circle cx='140' cy='140' r='7' fill='red' />
       <circle cx='120' cy='160' r='7' fill='red' />
+      <circle cx='160' cy='160' r='7' fill='red' />
       <circle cx='140' cy='180' r='7' fill='red' />
     </svg>
     <svg height='200' width='200'>
@@ -1728,24 +1669,24 @@
       </defs>
       <path d='M 10 10 L 10 190 M 30 10 L 30 190 M 50 10 L 50 190 M 70 10 L 70 190 M 90 10 L 90 190 M 110 10 L 110 190 M 130 10 L 130 190 M 150 10 L 150 190 M 170 10 L 170 190 M 190 10 L 190 190 M 10 10 L 190 10 M 10 30 L 190 30 M 10 50 L 190 50 M 10 70 L 190 70 M 10 90 L 190 90 M 10 110 L 190 110 M 10 130 L 190 130 M 10 150 L 190 150 M 10 170 L 190 170 M 10 190 L 190 190 '
             stroke='black' />
-      <circle cx='40' cy='60' r='7' fill='turquoise' />
+      <circle cx='20' cy='60' r='7' fill='turquoise' />
+      <circle cx='100' cy='60' r='7' fill='turquoise' />
       <circle cx='80' cy='80' r='7' fill='turquoise' />
       <circle cx='180' cy='120' r='7' fill='turquoise' />
-      <circle cx='180' cy='140' r='7' fill='turquoise' />
+      <circle cx='160' cy='140' r='7' fill='turquoise' />
       <circle cx='140' cy='160' r='7' fill='turquoise' />
       <circle cx='180' cy='160' r='7' fill='turquoise' />
       <circle cx='120' cy='180' r='7' fill='turquoise' />
-      <circle cx='140' cy='180' r='7' fill='turquoise' />
       <circle cx='160' cy='180' r='7' fill='turquoise' />
       <circle cx='180' cy='180' r='7' fill='turquoise' />
-      <circle cx='60' cy='60' r='7' fill='red' />
-      <circle cx='40' cy='80' r='7' fill='red' />
-      <circle cx='100' cy='100' r='7' fill='red' />
-      <circle cx='160' cy='100' r='7' fill='red' />
-      <circle cx='180' cy='100' r='7' fill='red' />
-      <circle cx='120' cy='120' r='7' fill='red' />
+      <circle cx='60' cy='80' r='7' fill='red' />
+      <circle cx='100' cy='80' r='7' fill='red' />
+      <circle cx='80' cy='100' r='7' fill='red' />
+      <circle cx='140' cy='100' r='7' fill='red' />
+      <circle cx='100' cy='120' r='7' fill='red' />
       <circle cx='160' cy='120' r='7' fill='red' />
-      <circle cx='140' cy='140' r='7' fill='red' />
+      <circle cx='120' cy='140' r='7' fill='red' />
+      <circle cx='180' cy='140' r='7' fill='red' />
       <circle cx='120' cy='160' r='7' fill='red' />
       <circle cx='160' cy='160' r='7' fill='red' />
     </svg>
