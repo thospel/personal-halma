@@ -3047,7 +3047,7 @@ class Reasons {
     void start(PosSet const& blue, bool spare_move, uint64_t id) COLD;
     inline PosSet const& blue() const { return blue_; }
     // Only valid without a spare move
-    Enter const& enter() const { return enter_; }
+    inline Enter const& enter() const { return enter_; }
     inline bool spare_move() const { return spare_move_; }
 
     // A number for the blue army after a move of one soldier. A soldier that enters
