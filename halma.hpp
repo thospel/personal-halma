@@ -1777,7 +1777,7 @@ class BoardSubsetBase {
 // All bytes zero is an empty subset
 class BoardSubsetBlue: public BoardSubsetBase {
   public:
-    static ArmyId const INITIAL_SIZE = 4;
+    static ArmyId constexpr INITIAL_SIZE = 4;
 
     ArmyId allocated() const PURE { return allocated_; }
     ArmyId size()      const PURE { return left_; }
