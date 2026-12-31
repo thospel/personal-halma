@@ -3425,7 +3425,12 @@ class NextEntry {
 
     // Red is to move and the blue soldiers in outside still have to enter the
     // red base. lines are the lines with a jumpee, empty the empty positions
-    Goal goal(PosSet const& outside, Lines lines, PosSet const& empty) const;
+    inline Goal goal(PosSet const& outside, Lines lines, PosSet const& empty) const ALWAYS_INLINE {
+        Lines const missing = needed_ & ~lines;
+        return missing ? find_goal(outside, missing, empty) : Goal{empty, false};
+    }
+    // The same for the lines without a jumpee that some soldier may need
+    Goal find_goal(PosSet const& outside, Lines lines_missing, PosSet const& empty) const;
     // The same using remembered results. Besides empty the result only depends on the
     // blue army and on the missing lines.
     //   blue_key: a number for the blue army (see Reasons::key())
