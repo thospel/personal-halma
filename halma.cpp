@@ -2937,18 +2937,18 @@ PosSet NextEntry::connections(PosSet const& from, PosSet const& to) const {
     return result & board_;
 }
 
-NextEntry::Goal NextEntry::goal(PosSet const& outside, Lines lines, PosSet const& empty) const {
+NextEntry::Goal NextEntry::find_goal(PosSet const& outside, Lines lines_missing, PosSet const& empty) const {
     // missing[n] are the soldiers that need at least n extra jumpees. This is the
     // maximum over the columns, rows and diagonals (see missing_jumpees()).
     // A soldier must cross at most every second line
     uint const SIZE = (MAX_X+MAX_Y)/2 + 2;
     array<PosSet, SIZE> missing;
     uint most = 0;
-    Lines const lines_missing = needed_ & ~lines;
     for (Lines direction: {
             lines_missing & 0xffff,
             lines_missing & static_cast<Lines>(0xffff) << LINES_ROW,
             lines_missing >> LINES_DIAGONAL << LINES_DIAGONAL}) {
+        if (!direction) continue;
         // crossing[n] are the soldiers that must cross at least n of these lines
         array<PosSet, SIZE> crossing;
         uint n = 0;
@@ -2979,7 +2979,7 @@ NextEntry::Goal NextEntry::goal(PosSet const& outside, Lines lines, PosSet const
         // So each of these red moves must add a jumpee for that soldier
         PosSet useful;
         soldiers.any_of([&](Coord pos) {
-            Lines const missing_soldier = pos.lines_needed() & ~lines;
+            Lines const missing_soldier = pos.lines_needed() & lines_missing;
             PosSet useful_soldier = board_;
             auto const restrict_to = [&useful_soldier, n](uint lines, PosSet const* sets) {
                 if (static_cast<uint>(__builtin_popcount(lines)) != n) return;
