@@ -246,7 +246,7 @@ void _demallocate(void *ptr, size_t old_size) NONNULL;
 void _demallocate(void *ptr, size_t old_size, int flags) NONNULL;
 
 template<class T>
-void munneeded(T* ptr, size_t length) {
+inline void munneeded(T* ptr, size_t length) {
     length *= sizeof(T);
     if (length >= MMAP_THRESHOLD) _madv_free(ptr, length);
 }
