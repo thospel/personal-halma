@@ -3564,7 +3564,7 @@ class ArmyFilter {
     Table table_;
 };
 
-// Tells the backtrack which armies can still become the final army.
+// Tells the backtrack which armies can still become the final army
 //
 // The search saves which armies occur in each set. When the last blue move and the
 // final position are known, clean() walks through the sets from the last to the

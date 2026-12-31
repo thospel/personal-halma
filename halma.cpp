@@ -3936,10 +3936,10 @@ bool UsefulArmies::Opponents::allow(PosSet const& army, Coord from, Coord to) co
 }
 
 // All ways to take one soldier from a list of armies. What is left of the army
-// is stored as a hash, together with the position of the soldier.
+// is stored as a hash, together with the position of the soldier
 //
 // The hashes are split in parts, and an object only contains one part at a time.
-// So each thread can have its own table without using much memory.
+// So each thread can have its own table without using much memory
 class UsefulArmies::Remainders {
   public:
     Remainders(SumHash const& sum_hash, Armies const& armies):
