@@ -3030,7 +3030,7 @@ struct Reason {
 };
 
 // The ways in which the soldiers of a blue army can enter the red base if every
-// remaining blue move must take a soldier from outside the red base onto it.
+// remaining blue move must take a soldier from outside the red base onto it
 //
 // Each soldier outside the red base then makes exactly one move. At the end the
 // blue army must have the same number of soldiers of each parity as the red base
@@ -3038,10 +3038,10 @@ struct Reason {
 // parity by a slide onto the red base, which is only possible from the red edge.
 // A soldier on the red edge can therefore only make a move if slides of the other
 // soldiers on the red edge can repair all parities that are still wrong after it.
-// All other soldiers can only jump.
+// All other soldiers can only jump
 //
 // This holds for every way to finish the game, so it stays valid for the soldiers
-// that are still outside after some of the others entered the red base.
+// that are still outside after some of the others entered the red base
 struct Enter {
     void set(PosSet const& blue);
 
