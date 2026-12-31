@@ -3202,7 +3202,7 @@ class ReasonCache {
 //
 // Blue has a spare move if exactly one of the remaining blue moves does not have
 // to take a soldier from outside the red base onto it. After that move every
-// remaining blue move must do so.
+// remaining blue move must do so
 //
 // If a test returns false the game cannot be won in time. If it returns true
 // nothing is known
