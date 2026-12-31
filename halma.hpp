@@ -101,7 +101,6 @@ bool const ARMYSET_CACHE = true;
 #ifndef CHECK
 # define CHECK   0
 #endif // CHECK
-#define ARMYSET_SPARSE 1
 
 extern uint X;
 extern uint Y;
@@ -453,13 +452,7 @@ extern uint64_t use_cut;
 class Tables;
 struct Move;
 class ArmyPos;
-class ArmySetDense;
 class ArmySetSparse;
-#if ARMYSET_SPARSE
-// using ArmySet = ArmySetSparse;
-#else // ARMYSET_SPARSE
-using ArmySet = ArmySetDense;
-#endif // ARMYSET_SPARSE
 class ArmyZconst;
 class ArmySet;
 // Army as a set of Coord
@@ -972,118 +965,6 @@ class Statistics {
 STATIC const int ARMYID_BITS = std::numeric_limits<ArmyId>::digits;
 STATIC const ArmyId ARMYID_HIGHBIT = static_cast<ArmyId>(1) << (ARMYID_BITS-1);
 STATIC const ArmyId ARMYID_MASK = ARMYID_HIGHBIT-1;
-STATIC const ArmyId ARMYID_MAX  = std::numeric_limits<ArmyId>::max();
-
-class ArmySetCache {
-  public:
-    // Not copyable (avoid accidents)
-    ArmySetCache(ArmySetCache const&) = delete;
-    ArmySetCache& operator=(ArmySetCache const&) = delete;
-
-    static ArmyId const INITIAL_SIZE = 32;
-    static ArmyId const FACTOR = 16;
-
-    ArmySetCache(ArmyId size = INITIAL_SIZE);
-    ~ArmySetCache();
-    ArmyId allocated() const PURE { return mask_ + 1; }
-    inline ArmyId insert(ArmySet& set, ArmyPos const& army, Statistics& stats) HOT;
-    NOINLINE void resize() RESTRICT;
-  private:
-    char* cache_;
-    ArmyId mask_;
-    ArmyId factor_;
-    ArmyId limit_;
-    uint64_t hit  = 0;
-    uint64_t miss = 0;
-};
-
-class ArmySetDense {
-  public:
-    static size_t const INITIAL_SIZE = 32;
-
-    ArmySetDense(bool lock = false, size_t size = INITIAL_SIZE);
-    ~ArmySetDense();
-    void clear(size_t size = INITIAL_SIZE);
-    void lock() {
-        if (!MLOCK) return;
-        if (memory_flags_ & ALLOC_LOCK) throw_logic("Already locked");
-        memory_flags_ |= ALLOC_LOCK;
-        memlock(armies_, armies_size_);
-        if (values_) memlock(values_, allocated());
-    }
-    void unlock() {
-        if (!MLOCK) return;
-        if (!(memory_flags_ & ALLOC_LOCK)) throw_logic("Already unlocked");
-        memory_flags_ &= ~ALLOC_LOCK;
-        memunlock(armies_, armies_size_);
-        if (values_) memunlock(values_, allocated());
-    }
-    void drop_hash() {
-        demallocate(values_, allocated(), memory_flags_);
-        // logger << "Drop hash values " << static_cast<void const *>(values_) << "\n" << flush;
-        values_ = nullptr;
-    }
-    inline void convert_hash() {}
-    inline ArmyId size() const PURE { return used_; }
-    inline size_t allocated() const PURE {
-        return static_cast<size_t>(mask_)+1;
-    }
-    inline ArmyId capacity() const PURE {
-        return limit_;
-    }
-#if CHECK
-    ArmyZconst at(ArmyId i) const {
-        if (UNLIKELY(i > used_))
-            throw_logic("Army id " + to_string(i) + " out of range of set");
-        return ArmyZconst{armies_[i * static_cast<size_t>(ARMY)]};
-    }
-#else  // CHECK
-    inline ArmyZconst at(ArmyId i) const PURE {
-        return ArmyZconst{armies_[i * static_cast<size_t>(ARMY)]};
-    }
-#endif // CHECK
-    inline ArmyZconst cat(ArmyId i) const { return at(i); }
-    inline ArmyId insert(ArmyPos const& army, Statistics& stats) HOT;
-    ArmyId find(Army    const& army) const PURE COLD;
-    ArmyId find(ArmyPos const& army) const PURE COLD;
-    inline Coord const* begin() const PURE { return &armies_[ARMY]; }
-    inline Coord const* end()   const PURE { return &armies_[used_*static_cast<size_t>(ARMY)+ARMY]; }
-
-    void print(ostream& os) const;
-    // Not copyable (avoid accidents)
-    ArmySetDense(ArmySetDense const&) = delete;
-    ArmySetDense& operator=(ArmySetDense const&) = delete;
-
-  private:
-    static ArmyId constexpr FACTOR(size_t size) { return static_cast<ArmyId>(0.7*size); }
-    static size_t constexpr MIN_SIZE_GENERATOR(size_t v) { return FACTOR(2*v) >= 1 ? v : MIN_SIZE_GENERATOR(2*v); }
-    static size_t constexpr MIN_SIZE() { return MIN_SIZE_GENERATOR(1); }
-
-    inline void _init(size_t size);
-    NOINLINE void resize() RESTRICT;
-
-#if CHECK
-    ArmyZ at(ArmyId i) {
-        if (UNLIKELY(i > used_))
-            throw_logic("Army id " + to_string(i) + " out of range of set");
-        return ArmyZ{armies_[i * static_cast<size_t>(ARMY)]};
-    }
-#else  // CHECK
-    inline ArmyZ at(ArmyId i) PURE {
-        return ArmyZ{armies_[i * static_cast<size_t>(ARMY)]};
-    }
-#endif // CHECK
-
-    Coord* armies_;
-    ArmyId* values_;
-    size_t armies_size_;
-    // g++ sizeof mutex=40, alignof mutex = 8
-    mutex exclude_;
-    ArmyId mask_;
-    ArmyId used_;
-    ArmyId limit_;
-    int    memory_flags_;
-};
 
 // Elements are stored one after the other in blocks of bytes, so an Element can
 // start at any address
@@ -2392,23 +2273,6 @@ inline ostream& operator<<(ostream& os, Board const& board) ALWAYS_INLINE;
 ostream& operator<<(ostream& os, Board const& board) {
     os << Image{board}.str();
     return os;
-}
-
-ArmyId ArmySetCache::insert(ArmySet& set, ArmyPos const& army, Statistics& stats) {
-    ArmyId hash = army.hash();
-    Element& element = Element::element(cache_, hash & mask_);
-    // logger << "Lookup:\n" << Image{army};
-    if (army == element.armyZ()) {
-        // logger << "Hit " << element.id() << endl;
-        ++hit;
-        return element.id();
-    }
-    ++miss;
-    ArmyId army_id = set.insert(army, hash, stats);
-    // logger << "Miss " << army_id << endl;
-    element.set(army_id, army);
-    if (set.size() > limit_) resize();
-    return army_id;
 }
 
 class FullMove: public vector<Coord> {
@@ -3813,39 +3677,6 @@ uint8_t Coord::nr_slide_jumps_red() const {
 }
 Offsets const& Coord::slide_jumps_red() const {
     return tables.slide_jumps_red(*this);
-}
-
-ArmyId ArmySetDense::insert(ArmyPos const& army, Statistics& stats) {
-    // logger << "Insert:\n" << Image{army};
-    // Leave hash calculation out of the mutex
-    ArmyId hash = army.hash();
-    lock_guard<mutex> lock{exclude_};
-    // logger << "used_ = " << used_ << ", limit = " << limit_ << "\n" << flush;
-    if (used_ >= limit_) resize();
-    ArmyId const mask = mask_;
-    ArmyId pos = hash & mask;
-    ArmyId offset = 0;
-    auto values = values_;
-    while (true) {
-        // logger << "Try " << pos << " of " << allocated() << "\n" << flush;
-        ArmyId i = values[pos];
-        if (i == 0) {
-            stats.armyset_probe(offset);
-            ArmyId id = ++used_;
-            // logger << "Found empty, assign id " << id << "\n" << Image{army} << flush;
-            values[pos] = id;
-            at(id).append(army);
-            return id;
-        }
-        if (army == cat(i)) {
-            stats.armyset_probe(offset);
-            stats.armyset_try();
-            // logger << "Found duplicate " << hash << "\n" << flush;
-            return i;
-        }
-        ++offset;
-        pos = (pos + offset) & mask;
-    }
 }
 
 ArmyId ArmySetSparse::_insert(ArmyPos const& army, uint64_t hash, atomic<ArmyId>& last_id, Statistics& stats) {
