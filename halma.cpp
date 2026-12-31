@@ -643,7 +643,7 @@ void BoardSubsetBase::print(ostream& os) const {
     }
 }
 
-bool BoardSubsetBase::_find(ArmyId red_id, int symmetry) const {
+bool BoardSubsetBase::find(ArmyId red_id, int symmetry) const {
     if (CHECK) {
         if (UNLIKELY(red_id <= 0))
             throw_logic("red_id <= 0");
@@ -832,7 +832,7 @@ void BoardSetBase::clear() {
 }
 
 BoardSetBlue::BoardSetBlue(bool keep) :
-    BoardSetBase{keep} {
+    BoardSetCommon{keep} {
 }
 
 BoardSetBlue::~BoardSetBlue() {
@@ -957,7 +957,7 @@ void BoardSetRed::grow(ArmyId size) {
 }
 
 BoardSetRed::BoardSetRed(bool keep, ArmyId size) :
-    BoardSetBase{keep},
+    BoardSetCommon{keep},
     capacity_{size} {
     cmallocate(subsets_, capacity());
     --subsets_;
@@ -1439,25 +1439,8 @@ void ArmySetSparse::clear() {
     }
 }
 
-ArmyId ArmySetSparse::find(ArmySet const& army_set, Army const& army, uint64_t hash) const {
-    if (UNLIKELY(!groups_))
-        throw_logic("ArmySetSparse::find without groups");
-    GroupId const mask = mask_;
-    Group const* groups = groups_;
-    uint64_t offset = 0;
-    while (true) {
-        GroupId group_id = (hash >> GROUP_BITS) & mask;
-        auto& group = groups[group_id];
-        uint pos = hash & GROUP_MASK;
-        // cout << "Try [" << group_id << "," << pos<< "] of " << allocated() << "\n";
-        if (group.bit(pos) == 0) return 0;
-        ArmyId i = data_arena_.converted_id(group, pos);
-        if (army == army_set.cat(i)) return i;
-        hash += ++offset;
-    }
-}
-
-ArmyId ArmySetSparse::find(ArmySet const& army_set, ArmyPos const& army, uint64_t hash) const {
+template<class AnyArmy>
+ArmyId ArmySetSparse::find(ArmySet const& army_set, AnyArmy const& army, uint64_t hash) const {
     if (UNLIKELY(!groups_))
         throw_logic("ArmySetSparse::find without groups");
     GroupId const mask = mask_;
@@ -1817,14 +1800,8 @@ void ArmySet::unlock() {
         for (auto& subset: subsets_) subset.unlock();
 }
 
-ArmyId ArmySet::find(Army    const& army) const {
-    if (UNLIKELY(!armies_))
-        throw_logic("ArmySet::find without armies");
-    uint64_t hash = army.hash();
-    return subsets_[hash & ARMY_SUBSETS_MASK].find(*this, army, hash >> ARMY_SUBSET_BITS);
-}
-
-ArmyId ArmySet::find(ArmyPos const& army) const {
+template<class AnyArmy>
+ArmyId ArmySet::find(AnyArmy const& army) const {
     if (UNLIKELY(!armies_))
         throw_logic("ArmySet::find without armies");
     uint64_t hash = army.hash();
@@ -4007,7 +3984,8 @@ void UsefulArmies::clean(Solution const& solution, uint last_set) {
     cout << nr_useful << " of " << nr_saved << " armies and mirror images can lead to the final position\n";
 }
 
-void BoardSetBlue::insert(Board const& board, ArmySet& armies_blue, ArmySet& armies_red) {
+template<class BoardSet>
+void BoardSetCommon<BoardSet>::insert(Board const& board, ArmySet& armies_blue, ArmySet& armies_red) {
     Statistics dummy_stats;
 
     Army const& blue = board.blue();
@@ -4024,13 +4002,11 @@ void BoardSetBlue::insert(Board const& board, ArmySet& armies_blue, ArmySet& arm
 
     int symmetry = blue_symmetry * red_symmetry;
 
-    pre_write(1, blue_id);
-    ArmyId const red_value = BoardSubsetBase::join(red_id, symmetry < 0);
-    append(blue_id, &red_value, 1);
-    post_write();
+    board_set().set_board(blue_id, red_id, symmetry);
 }
 
-bool BoardSetBlue::find(Board const& board, ArmySet const& armies_blue, ArmySet const& armies_red) const {
+template<class BoardSet>
+bool BoardSetCommon<BoardSet>::find(Board const& board, ArmySet const& armies_blue, ArmySet const& armies_red) const {
     Army const& blue = board.blue();
     Army const blue_symmetric{blue, SYMMETRIC};
     int blue_symmetry = cmp(blue, blue_symmetric);
@@ -4047,10 +4023,11 @@ bool BoardSetBlue::find(Board const& board, ArmySet const& armies_blue, ArmySet 
     return find(blue_id, red_id, symmetry);
 }
 
-Board BoardSetBlue::example(ArmySet const& opponent_armies, ArmySet const& moved_armies, bool blue_moved) const {
+template<class BoardSet>
+Board BoardSetCommon<BoardSet>::example(ArmySet const& opponent_armies, ArmySet const& moved_armies, bool blue_moved) const {
     if (empty()) throw_logic("No board in BoardSet");
     for (ArmyId blue_id = from(); blue_id <= back_id(); ++blue_id) {
-        auto const& subset = at(blue_id);
+        auto const& subset = board_set().readable(blue_id);
         if (subset.empty()) continue;
         ArmyId red_id, symmetry;
         red_id = subset.example(symmetry);
@@ -4060,17 +4037,18 @@ Board BoardSetBlue::example(ArmySet const& opponent_armies, ArmySet const& moved
         Army const red {red_armies,  red_id, symmetry};
         return Board{blue, red};
     }
-    throw_logic("No board even though BoardSetBlue is not empty");
+    throw_logic("No board even though BoardSet is not empty");
 }
 
-Board BoardSetBlue::random_example(ArmySet const& opponent_armies, ArmySet const& moved_armies, bool blue_moved) const {
+template<class BoardSet>
+Board BoardSetCommon<BoardSet>::random_example(ArmySet const& opponent_armies, ArmySet const& moved_armies, bool blue_moved) const {
     if (empty()) throw_logic("No board in BoardSet");
 
     ArmyId n = subsets();
     ArmyId step = n == 1 ? 0 : random_coprime(n);
     for (ArmyId i = random(n); true; i = (i + step) % n) {
         ArmyId blue_id = from() + i;
-        auto const& subset = at(blue_id);
+        auto const& subset = board_set().readable(blue_id);
         if (subset.empty()) continue;
         ArmyId red_id, symmetry;
         red_id = subset.random_example(symmetry);
@@ -4080,6 +4058,13 @@ Board BoardSetBlue::random_example(ArmySet const& opponent_armies, ArmySet const
         Army const red {red_armies,  red_id, symmetry};
         return Board{blue, red};
     }
+}
+
+void BoardSetBlue::set_board(ArmyId blue_id, ArmyId red_id, int symmetry) {
+    pre_write(1, blue_id);
+    ArmyId const red_value = BoardSubsetBase::join(red_id, symmetry < 0);
+    append(blue_id, &red_value, 1);
+    post_write();
 }
 
 size_t BoardSetBlue::memory_report(ostream& os, string const& prefix) const {
@@ -4095,58 +4080,12 @@ size_t BoardSetBlue::memory_report(ostream& os, string const& prefix) const {
     return sz;
 }
 
-bool BoardSubsetRed::_insert(ArmyId red_value) {
-    // cout << "Insert " << red_value << "\n";
-    if (!main_thread())
-        throw_logic("BoardSubsetRed::_insert should not be called from a subthread");
-    if (data_) throw_logic("Multiple single insert in BoardSubsetRed");
-    array<uint8_t, MAX_BYTES> work;
-    uint8_t const* const end = write(work.data(), red_value);
-    size_t const bytes = end - work.data();
-    uint8_t* const data = mallocate<uint8_t>(bytes);
-    std::copy(static_cast<uint8_t const*>(work.data()), end, data);
-    *this = BoardSubsetRed{data, static_cast<ArmyId>(bytes), 1};
-    return true;
-}
-
-bool BoardSetRed::_insert(ArmyId blue_id, ArmyId red_id, int symmetry) {
-    if (CHECK) {
-        if (UNLIKELY(blue_id <= 0))
-            throw_logic("red_id <= 0");
-    }
-
-    if (UNLIKELY(blue_id >= top_))
-        throw_logic("High blue id " + to_string(blue_id) + " >= " + to_string(top_) + ". BoardSubsetRed not properly presized");
-
-    // No locking because each thread works on one blue id and the
-    // subsets_ area is presized
-    // lock_guard<mutex> lock{exclude_};
-
-    bool result = at(blue_id)._insert(red_id, symmetry);
-    size_ += result;
-    return result;
-}
-
 BoardSubsetRed const* BoardSetRed::begin() const {
     return &cat(from());
 }
 
-void BoardSetRed::insert(Board const& board, ArmySet& armies_blue, ArmySet& armies_red) {
+void BoardSetRed::set_board(ArmyId blue_id, ArmyId red_id, int symmetry) {
     Statistics dummy_stats;
-
-    Army const& blue = board.blue();
-    Army const blue_symmetric{blue, SYMMETRIC};
-    int blue_symmetry = cmp(blue, blue_symmetric);
-    ArmyPos blueE{blue_symmetry >= 0 ? blue : blue_symmetric};
-    auto blue_id = armies_blue.insert(blueE, dummy_stats);
-
-    Army const& red = board.red();
-    Army const red_symmetric{red, SYMMETRIC};
-    int red_symmetry = cmp(red, red_symmetric);
-    ArmyPos redE{red_symmetry >= 0 ? red : red_symmetric};
-    auto red_id = armies_red.insert(redE, dummy_stats);
-
-    int symmetry = blue_symmetry * red_symmetry;
 
     pre_write(1);
     BoardSubsetRedBuilder& subset_to = builder();
@@ -4154,60 +4093,6 @@ void BoardSetRed::insert(Board const& board, ArmySet& armies_blue, ArmySet& armi
     if (STATISTICS) dummy_stats.subset_size(subset_to.size());
     insert(blue_id, subset_to, dummy_stats);
     post_write();
-}
-
-bool BoardSetRed::find(Board const& board, ArmySet const& armies_blue, ArmySet const& armies_red) const {
-    Army const& blue = board.blue();
-    Army const blue_symmetric{blue, SYMMETRIC};
-    int blue_symmetry = cmp(blue, blue_symmetric);
-    auto blue_id = armies_blue.find(blue_symmetry >= 0 ? blue : blue_symmetric);
-    if (blue_id == 0) return false;
-
-    Army const& red = board.red();
-    Army const red_symmetric{red, SYMMETRIC};
-    int red_symmetry = cmp(red, red_symmetric);
-    auto red_id = armies_red.find(red_symmetry >= 0 ? red : red_symmetric);
-    if (red_id == 0) return false;
-
-    int symmetry = blue_symmetry * red_symmetry;
-    return _find(blue_id, red_id, symmetry);
-}
-
-Board BoardSetRed::example(ArmySet const& opponent_armies, ArmySet const& moved_armies, bool blue_moved) const {
-    if (empty()) throw_logic("No board in BoardSet");
-    for (ArmyId blue_id = from(); blue_id <= back_id(); ++blue_id) {
-        auto subset_red = at(blue_id);
-        if (subset_red.empty()) continue;
-        if (red_file) subset_red.map(*this);
-        ArmyId red_id, symmetry;
-        red_id = subset_red.example(symmetry);
-        ArmySet const& blue_armies = blue_moved ? moved_armies : opponent_armies;
-        ArmySet const& red_armies  = blue_moved ? opponent_armies : moved_armies;
-        Army const blue{blue_armies, blue_id};
-        Army const red {red_armies,  red_id, symmetry};
-        return Board{blue, red};
-    }
-    throw_logic("No board even though BoardSetBlue is not empty");
-}
-
-Board BoardSetRed::random_example(ArmySet const& opponent_armies, ArmySet const& moved_armies, bool blue_moved) const {
-    if (empty()) throw_logic("No board in BoardSet");
-
-    ArmyId n = subsets();
-    ArmyId step = n == 1 ? 0 : random_coprime(n);
-    for (ArmyId i = random(n); true; i = (i + step) % n) {
-        ArmyId blue_id = from() + i;
-        auto subset_red = at(blue_id);
-        if (subset_red.empty()) continue;
-        if (red_file) subset_red.map(*this);
-        ArmyId red_id, symmetry;
-        red_id = subset_red.random_example(symmetry);
-        ArmySet const& blue_armies = blue_moved ? moved_armies : opponent_armies;
-        ArmySet const& red_armies  = blue_moved ? opponent_armies : moved_armies;
-        Army const blue{blue_armies, blue_id};
-        Army const red {red_armies,  red_id, symmetry};
-        return Board{blue, red};
-    }
 }
 
 vector<ArmyId> BoardSetRed::largest() const {
@@ -4279,9 +4164,7 @@ int Board::min_nr_moves(bool blue_to_move) const {
         edge_slides_from += b.edge_slides();
         Ndistance_red |= b.Ndistance_base_red();
     }
-    int slides = 0;
-    for (auto tc: parity_count_from)
-        slides += max(tc, 0);
+    int slides = min_slides(parity_count_from);
     int distance_army = __builtin_clz(Ndistance_army);
     int distance_red  = __builtin_clz(Ndistance_red);
 
@@ -5554,7 +5437,7 @@ void backtrack(Board const& board, uint nr_moves, uint solution_moves,
                     blue_id = back_armies.find(blue_symmetry >= 0 ? armyE : armySymmetricE);
                     if (blue_id == 0) continue;
                     int symmetry = blue_symmetry * red_symmetry;
-                    auto board_id = boards_red._find(blue_id, red_id, symmetry);
+                    auto board_id = boards_red.find(blue_id, red_id, symmetry);
                     if (board_id == 0) continue;
                     image.set(soldier, EMPTY);
                     image.set(val,     BLUE);
