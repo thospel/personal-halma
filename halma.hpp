@@ -2136,8 +2136,8 @@ class BoardSetPair {
 
 class BoardSetPairs {
   public:
-    inline BoardSetPairs(uint nr_moves) ALWAYS_INLINE;
-    inline ~BoardSetPairs() ALWAYS_INLINE;
+    BoardSetPairs(uint nr_moves);
+    ~BoardSetPairs();
     inline BoardSetRed& red(uint i) { return boardset_pairs_[(i-1)/2].red (); }
     inline BoardSetBlue&   blue(uint i) { return boardset_pairs_[ i   /2].blue(); }
     inline uint nr_moves() const PURE { return nr_moves_; }
@@ -3847,13 +3847,6 @@ inline StatisticsE make_all_blue_moves_backtrack
  ArmySet const& moving_armies,
  ArmySet const& opponent_armies,
  ArmySet& moved_armies,
- int nr_moves) ALWAYS_INLINE;
-StatisticsE make_all_blue_moves_backtrack
-(BoardSetRed& boards_from,
- BoardSetBlue& boards_to,
- ArmySet const& moving_armies,
- ArmySet const& opponent_armies,
- ArmySet& moved_armies,
  int nr_moves) {
     return verbose || statistics || hash_statistics ?
         make_all_blue_moves_backtrack_slow
@@ -3889,16 +3882,6 @@ StatisticsE make_all_red_moves_backtrack_fast
  int nr_moves);
 
 inline StatisticsE make_all_red_moves_backtrack
-(BoardSetBlue& boards_from,
- BoardSetRed& boards_to,
- ArmySet const& moving_armies,
- ArmySet const& opponent_armies,
- ArmySet& moved_armies,
- int solution_moves,
- BoardTable<uint8_t> const& red_backtrack,
- BoardTable<uint8_t> const& red_backtrack_symmetric,
- int nr_moves) ALWAYS_INLINE;
-StatisticsE make_all_red_moves_backtrack
 (BoardSetBlue& boards_from,
  BoardSetRed & boards_to,
  ArmySet const& moving_armies,
