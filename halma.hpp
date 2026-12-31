@@ -1954,7 +1954,6 @@ class BoardSetBase {
     bool empty() const PURE { return size() == 0; }
     ArmyId back_id() const PURE { return top_-1; }
     bool solve(ArmyId solution_id, Move const& last_move, Army const& red) {
-        if (solution_id_) return false;
         lock_guard<mutex> lock{exclude_};
         if (solution_id_) return false;
         solution_id_ = solution_id;
