@@ -380,6 +380,8 @@ Statistics NAME(uint thid,
 #endif // BACKTRACK
 
 #if !BLUE_TO_MOVE
+            PosSet const red_may_land = red_landings(blue, red);
+
             // Only used if blue_look_ahead: The positions red may move to
             PosSet red_targets;
             NextEntry::Source source;
@@ -542,6 +544,15 @@ Statistics NAME(uint thid,
                         if (VERBOSE) {
                             logger << "   Move " << soldier << " to " << val << "\n";
                             logger << "   Prune RED makes no progress\n";
+                            logger.flush();
+                        }
+                        continue;
+                    }
+                    // A pass (val == soldier) is not a move
+                    if (!red_may_land.get(val) && val != soldier) {
+                        if (VERBOSE) {
+                            logger << "   Move " << soldier << " to " << val << "\n";
+                            logger << "   Prune RED lands outside corridor or bridge\n";
                             logger.flush();
                         }
                         continue;

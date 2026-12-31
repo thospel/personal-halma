@@ -47,6 +47,12 @@ bool prune_jump  = false;
 bool california_red  = false;
 bool california_blue = false;
 bool unidirectional_red = false;
+// Maximum distance to the corridor line (see init_red_landings()) of a square
+// outside both bases that a red soldier lands on. Negative if there is no maximum
+int  red_corridor = -1;
+// A red soldier that lands outside both bases must be on or next to the bridge
+// (see red_landings())
+bool red_bridge = false;
 uint64_t cut = 0;
 uint64_t use_cut = 0;
 
@@ -159,7 +165,7 @@ Align AlignFill(uint8_t byte) {
 inline bool heuristics() ALWAYS_INLINE;
 bool heuristics() {
     // Nominally should also have !closed_loop && !pass, but implied by !pass
-    return balance >= 0 || prune_slide || prune_jump || cut || unidirectional_red || california_blue || california_red || !pass;
+    return balance >= 0 || prune_slide || prune_jump || cut || unidirectional_red || red_corridor >= 0 || red_bridge || california_blue || california_red || !pass;
 }
 
 std::random_device rnd;
@@ -2676,6 +2682,54 @@ void Tables::svg_progress0(Svg& svg) {
 }
 
 Tables tables;
+// Sets of squares used by red_landings()
+PosSet corridor_set, blue_base_set, red_base_set, board_set;
+
+// The corridor line runs through the average blue end and the average red end of
+// all pairs of a blue base square and a red base square that are as close to
+// each other as possible in king's steps. The distance of a square to the line
+// is measured along a column or a row, whichever is closer to being at a right
+// angle to the line. On a square board this distance is |x-y|
+void init_red_landings() COLD;
+void init_red_landings() {
+    Board const& start = tables.start();
+    int shortest = MAX_X + MAX_Y;
+    double blue_x = 0, blue_y = 0, red_x = 0, red_y = 0;
+    int pairs = 0;
+    for (auto const b: start.blue())
+        for (auto const r: start.red()) {
+            int const d = max(abs(static_cast<int>(b.x()) - static_cast<int>(r.x())),
+                              abs(static_cast<int>(b.y()) - static_cast<int>(r.y())));
+            if (d > shortest) continue;
+            if (d < shortest) {
+                shortest = d;
+                blue_x = blue_y = red_x = red_y = 0;
+                pairs = 0;
+            }
+            blue_x += b.x(); blue_y += b.y();
+            red_x  += r.x(); red_y  += r.y();
+            ++pairs;
+        }
+    blue_x /= pairs; blue_y /= pairs;
+    red_x  /= pairs; red_y  /= pairs;
+    double const dx = red_x - blue_x;
+    double const dy = red_y - blue_y;
+    double const norm = max(fabs(dx), fabs(dy));
+    // Allow for rounding errors in the distance
+    double const max_distance = red_corridor + 1e-9;
+
+    for (uint y=0; y<Y; ++y)
+        for (uint x=0; x<X; ++x) {
+            Coord const pos{x, y};
+            board_set.set(pos);
+            if (tables.base_blue(pos)) blue_base_set.set(pos);
+            if (tables.base_red(pos))  red_base_set.set(pos);
+            if (red_corridor < 0 ||
+                tables.base_blue(pos) || tables.base_red(pos) ||
+                fabs(dy * (x - blue_x) - dx * (y - blue_y)) <= max_distance * norm)
+                corridor_set.set(pos);
+        }
+}
 
 void NextEntry::init() {
     *this = NextEntry{};
@@ -3785,6 +3839,25 @@ PosSet NextEntry::red_targets(Source const& source) const {
 
 NextEntry next_entry;
 
+// The bridge consists of the empty squares outside both bases that chains of
+// jumps over the soldiers can reach from a blue base square as well as from a
+// red base square. There is no bridge as long as the chains from the blue base
+// reach no red base square
+PosSet red_landings(Army const& blue, Army const& red) {
+    if (!red_bridge) return corridor_set;
+    PosSet const occupied = PosSet{blue} | PosSet{red};
+    PosSet const empty    = board_set - occupied;
+    Jumpees const jumpees{occupied};
+    PosSet const from_blue = jumpees.reachable(blue_base_set, empty);
+    if ((from_blue & red_base_set).empty()) return corridor_set;
+    PosSet const from_red = jumpees.reachable(red_base_set, empty);
+    PosSet near = (from_blue & from_red) - (blue_base_set | red_base_set);
+    // Add the squares next to the bridge, including diagonally
+    near = near | near.left() | near.right();
+    near = near | near.up() | near.down();
+    return corridor_set & (near | blue_base_set | red_base_set);
+}
+
 UsefulArmies useful_armies;
 
 void SumHash::init() {
@@ -4545,6 +4618,16 @@ void Svg::parameters(time_t start_time, time_t stop_time) {
         heuristics = true;
         out_ << "red can only go forward";
     }
+    if (red_corridor >= 0) {
+        if (heuristics) out_ << "<br />";
+        heuristics = true;
+        out_ << "red corridor " << red_corridor;
+    }
+    if (red_bridge) {
+        if (heuristics) out_ << "<br />";
+        heuristics = true;
+        out_ << "red stays near the bridge";
+    }
     if (california_blue) {
         if (heuristics) out_ << "<br />";
         heuristics = true;
@@ -5112,6 +5195,14 @@ int solve(Board const& board, int nr_moves, Solution& solution,
         heuristics = true;
         cout << ", red can only go forward";
     }
+    if (red_corridor >= 0) {
+        heuristics = true;
+        cout << ", red corridor " << red_corridor;
+    }
+    if (red_bridge) {
+        heuristics = true;
+        cout << ", red stays near the bridge";
+    }
     if (california_blue) {
         heuristics = true;
         cout << ", blue cannot leave red base";
@@ -5581,7 +5672,7 @@ void backtrack(Board const& board, uint nr_moves, uint solution_moves,
 
 void my_main(int argc, char const* const* argv) COLD;
 void my_main(int UNUSED argc, char const* const* argv) {
-    GetOpt options("b:B:t:ICPsHSjpqQ:eEFf:vV:R:Ax:y:r:a:c:LMiTuzZ", argv);
+    GetOpt options("b:B:t:ICPsHSjpqQ:eEFf:vV:R:Ax:y:r:a:c:LMiTuzZw:W", argv);
     long long int val;
     bool replay = false;
     bool batch = true;
@@ -5606,6 +5697,14 @@ void my_main(int UNUSED argc, char const* const* argv) {
             case 'P': pass        = false; break;
             case 'j': prune_jump  = true; break;
             case 'u': unidirectional_red  = true; break;
+            case 'w':
+              val = atoll(options.arg());
+              if (val < 0)
+                  throw(range_error("Corridor width must not be negative"));
+              // No square of the board is further than this from the line
+              red_corridor = min(val, static_cast<long long int>(MAX_X + MAX_Y));
+              break;
+            case 'W': red_bridge = true; break;
             case 'z': california_red  = true; break;
             case 'Z': california_blue = true; break;
             case 'p': replay      = true; break;
@@ -5690,6 +5789,7 @@ void my_main(int UNUSED argc, char const* const* argv) {
     if (nr_threads == 0) nr_threads = min(thread::hardware_concurrency(), THREADS_MAX);
 
     tables.init();
+    init_red_landings();
     next_entry.init();
 
     cout << "Time " << time_string() << "\n";
