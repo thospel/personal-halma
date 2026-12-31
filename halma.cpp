@@ -3862,6 +3862,8 @@ void UsefulArmies::save(uint nr_moves, ArmySet const& armies) {
     // The hash without the only soldier is always 0. Remainders would then store
     // position 0 as a free place
     if (ARMY == 1) return;
+    // The search ends without a game if there are no armies
+    if (armies.size() == 0) return;
     if (armies_.size() <= nr_moves) armies_.resize(nr_moves+1);
     // Army ids start at 1
     Coord const* from = armies.cat(1).begin();
