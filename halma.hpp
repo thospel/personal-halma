@@ -3045,7 +3045,7 @@ class Reasons {
     // Forget everything and start with a new blue army.
     //   id: a number that is different for each call
     void start(PosSet const& blue, bool spare_move, uint64_t id) COLD;
-    PosSet const& blue() const { return blue_; }
+    inline PosSet const& blue() const { return blue_; }
     // Only valid without a spare move
     Enter const& enter() const { return enter_; }
     bool spare_move() const { return spare_move_; }
@@ -3084,7 +3084,7 @@ class Reasons {
     void add(Reason const& reason);
     // Subtract the price of a search for a reason that looked at nr_positions
     // positions
-    void pay(uint nr_positions) { credit_ -= static_cast<int64_t>(PRICE) * nr_positions; }
+    inline void pay(uint nr_positions) { credit_ -= static_cast<int64_t>(PRICE) * nr_positions; }
 
     // Reasons that already hold before red moves
     struct Holding {
