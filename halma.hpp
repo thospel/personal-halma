@@ -3006,9 +3006,13 @@ class PosSet {
     }
 #endif
     static inline bool empty(Vector const& v) {
+#ifdef __AVX2__
+        return IS_ZERO(Align(v));
+#else
         uint64_t any = 0;
         for (uint i=0; i<4/NR; ++i) any |= v[i];
         return !any;
+#endif
     }
     // Change y/2 by 1
     static inline Vector row_down(Vector const& v) { return v << 8; }
