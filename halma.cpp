@@ -5674,65 +5674,65 @@ void print_help(char const* program) {
 
 Check whether blue and red, working together, can bring all blue pieces into the
 red corner in exactly N moves. Default for N: the smallest number of moves that
-is not obviously too low. The options must come before N.
+is not obviously too low. The options must come before N
 
 Board and rules:
-  -x n       Width of the board, at most )" << MAX_X << R"(. Default: the height, or 9.
-  -y n       Height of the board, at most )" << MAX_Y << R"(. Default: the width, or 9.
-  -a n       Number of pieces per army, at most )" << MAX_ARMY-DO_ALIGN << R"(. Default: 10.
-  -r n       Ruleset: 4, 6 or 8. Default: 6.
+  -x n       Width of the board, at most )" << MAX_X << R"(. Default: the height, or 9
+  -y n       Height of the board, at most )" << MAX_Y << R"(. Default: the width, or 9
+  -a n       Number of pieces per army, at most )" << MAX_ARMY-DO_ALIGN << R"(. Default: 10
+  -r n       Ruleset: 4, 6 or 8. Default: 6
 
 Optimistic restrictions. With any of these the search can find games, but cannot
 prove that there are none:
   -s         Blue may only slide from the blue base or into the red base, and
              not at all while enough blue pieces for the red base are in each of
-             the four groups of squares with the same column and row parity.
-  -j         Blue may only jump from the blue base or into the red base.
-  -u         Red may only move forward, except inside the blue base.
-  -z         A red piece that has reached the blue base may not leave it.
-  -Z         A blue piece that has reached the red base may not leave it.
+             the four groups of squares with the same column and row parity
+  -j         Blue may only jump from the blue base or into the red base
+  -u         Red may only move forward, except inside the blue base
+  -z         A red piece that has reached the blue base may not leave it
+  -Z         A blue piece that has reached the red base may not leave it
   -w n       A red piece that lands outside both bases must be at most n squares
-             from the corridor, a straight line between the two bases.
+             from the corridor, a straight line between the two bases
   -W         A red piece that lands outside both bases must be on or next to the
              bridge, the free squares that can be reached by jumping from the
-             blue base as well as from the red base.
+             blue base as well as from the red base
   -b n       In each of the four groups of squares with the same column and row
              parity, the number of red pieces may differ from an equal division
-             by at most n. The restriction is looser early in the game.
-  -B n       Apply the restriction of -b later (n > 0) or earlier (n < 0).
+             by at most n. The restriction is looser early in the game
+  -B n       Apply the restriction of -b later (n > 0) or earlier (n < 0)
   -c n       Discard a fraction of about n / 2^32 of the red arrangements after
-             each move.
-  -P         Players may not pass.
-  -C         Like -P, and a chain of jumps may not end where it started.
+             each move
+  -P         Players may not pass
+  -C         Like -P, and a chain of jumps may not end where it started
 
 Running the search:
-  -t n       Number of threads. Default: one for each processor.
-  -A         File the report under solutions/ or failures/ instead of attempts/.
-  -I         Run as a normal interactive process instead of a batch job.
-  -M         Do not lock memory.
-  -L         Write large numbers without commas.
+  -t n       Number of threads. Default: one for each processor
+  -A         File the report under solutions/ or failures/ instead of attempts/
+  -I         Run as a normal interactive process instead of a batch job
+  -M         Do not lock memory
+  -L         Write large numbers without commas
 
 Extra output:
-  -S         Print statistics for each move of the search.
-  -H         Print statistics about the internal hash tables.
-  -e         Show an example position after each move of the search.
-  -E         Show a random position after each move of the search.
-  -T         Show the tables that are calculated for the board.
-  -v         Print every move that is considered.
+  -S         Print statistics for each move of the search
+  -H         Print statistics about the internal hash tables
+  -e         Show an example position after each move of the search
+  -E         Show a random position after each move of the search
+  -T         Show the tables that are calculated for the board
+  -v         Print every move that is considered
   -V n       Switch the output of -v on when n moves are left to search, or off
-             if -v is also given.
+             if -v is also given
 
 Special purposes:
-  -Q n       Stop the search when n moves are left.
-  -q         Reserved for experiments.
+  -Q n       Stop the search when n moves are left
+  -q         Reserved for experiments
   -i         Do not search, but read the final position of a game of N moves
-             from standard input and reconstruct the game that leads to it.
+             from standard input and reconstruct the game that leads to it
   -p         Replay a game that is built into the program. Only available for
-             some boards.
-  -f prefix  Keep part of the data in files whose names start with prefix.
-  -R file    Write a sample of the internal data to a file for analysis.
-  -F         On an internal error, abort and leave a core dump.
-  -h, --help Show this help.
+             some boards
+  -f prefix  Keep part of the data in files whose names start with prefix
+  -R file    Write a sample of the internal data to a file for analysis
+  -F         On an internal error, abort and leave a core dump
+  -h, --help Show this help
 )";
 }
 
@@ -5829,7 +5829,7 @@ void my_main(int UNUSED argc, char const* const* argv) {
               exit(EXIT_SUCCESS);
             default:
               cerr << "Usage: " << argv[0] << " [options] [N]\n"
-                  "Unknown option or missing argument. Option --help lists all options.\n";
+                  "Unknown option or missing argument. Option --help lists all options\n";
               exit(EXIT_FAILURE);
         }
     if (closed_loop && pass)

@@ -297,7 +297,7 @@ search runs out of memory maps, raise the limit and start again:
 ## Options
 
 Options must come before N. `./halma --help` (or `-h`) prints a summary of all
-options.
+options
 
 ### Board and rules
 
@@ -375,7 +375,7 @@ tightens towards the end
 | Option | Meaning |
 |---|---|
 | `-Q n` | Stop the search when n moves are left |
-| `-q` | Reserved for experiments. |
+| `-q` | Reserved for experiments |
 | `-i` | Do not search, but read the final position of a game of N moves from standard input, drawn the way the program prints positions, and reconstruct the game that leads to it |
 | `-p` | Replay a game that is built into the program. Only available for some boards |
 | `-f prefix` | Keep part of the data in files whose names start with `prefix` |
