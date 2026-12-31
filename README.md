@@ -386,7 +386,7 @@ tightens towards the end
 
 Every completed search writes a report. It contains the settings, the time and
 memory used for each move and, if a game was found, a drawing of every position
-in it.
+in it
 
 The name of a report describes the search. For example,
 `halma-X9Y9Army10Rule6_30` is about a 9x9 board with 10 pieces per army,
@@ -405,4 +405,4 @@ since it does not show anything. The same holds for a search that you interrupt
 
 The report `NAME.md` is shown directly by GitHub. Its pictures are in the
 `images/` subdirectory. `html/NAME.html` is the complete report in a single file,
-pictures included, to open in a web browser.
+pictures included, to open in a web browser
