@@ -65,7 +65,7 @@ The remaining rules are:
 - Either colour may start. Blue always makes the last move, so blue starts if the
   length is odd and red starts if it is even.
 - A player may pass. A pass counts as a move.
-- Pieces may enter and leave both bases freely.
+- Pieces may enter and leave both bases freely
 
 ## Results so far
 
