@@ -617,18 +617,22 @@ void Board::svg(ostream& os, uint scale, uint margin) const {
         pos.svg(os, RED,  scale);
 }
 
+BoardSubsetBase::Iterator BoardSubsetBase::first() const {
+    return begin();
+}
+
 ArmyId BoardSubsetBase::example(ArmyId& symmetry) const {
     if (left_ == 0) throw_logic("No red value in BoardSubset");
 
     ArmyId red_id;
-    symmetry = split(*begin(), red_id);
+    symmetry = split(*first(), red_id);
     return red_id;
 }
 
 ArmyId BoardSubsetBase::random_example(ArmyId& symmetry) const {
     if (left_ == 0) throw_logic("No red value in BoardSubset");
 
-    auto iter = begin();
+    auto iter = first();
     for (ArmyId i = random(left_); i > 0; --i) ++iter;
     ArmyId red_id;
     symmetry = split(*iter, red_id);
@@ -4207,7 +4211,7 @@ vector<ArmyId> BoardSetRed::largest() const {
     if (red_file) subset.map(*this);
     vector<ArmyId> values;
     values.reserve(subset.size());
-    for (ArmyId value: subset) values.push_back(value);
+    for (auto iter = subset.first(); iter != subset.end(); ++iter) values.push_back(*iter);
     return values;
 }
 
@@ -5431,12 +5435,7 @@ void backtrack(Board const& board, uint nr_moves, uint solution_moves,
     BoardSubsetBlue const& final_subset = final_board_set.cat(blue_id);
     if (final_subset.size() != 1)
         throw_logic("More than 1 final red army");
-    ArmyId red_value = 0;
-    for (ArmyId value: final_subset)
-        if (value != 0) {
-            red_value = value;
-            break;
-        }
+    ArmyId red_value = *final_subset.first();
     if (red_value == 0)
         throw_logic("Could not find final red army");
     ArmyId red_id;
