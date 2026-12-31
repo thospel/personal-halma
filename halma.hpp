@@ -1314,7 +1314,7 @@ class ArmySetSparse {
     inline ArmyId insert(ArmyPos const& army, uint64_t hash, atomic<ArmyId>& last_id, Statistics& stats) HOT ALWAYS_INLINE;
     // AnyArmy is Army or ArmyPos
     template<class AnyArmy>
-    inline ArmyId find(ArmySet const& army_set, AnyArmy const& army, uint64_t hash) const PURE COLD;
+    ArmyId find(ArmySet const& army_set, AnyArmy const& army, uint64_t hash) const PURE COLD;
 
     void print(ostream& os, bool show_boards = true, Coord const* armies = nullptr) const;
 
@@ -1921,8 +1921,8 @@ class BoardSetCommon: public BoardSetBase {
     NOINLINE Board random_example(ArmySet const& opponent_armies, ArmySet const& moved_armies, bool blue_moved) const PURE COLD;
 
   private:
-    inline BoardSet&       board_set()       PURE { return static_cast<BoardSet&>(*this); }
-    inline BoardSet const& board_set() const PURE { return static_cast<BoardSet const&>(*this); }
+    BoardSet&       board_set()       PURE { return static_cast<BoardSet&>(*this); }
+    BoardSet const& board_set() const PURE { return static_cast<BoardSet const&>(*this); }
 };
 
 // Boards after a blue move
@@ -1967,7 +1967,7 @@ class BoardSetBlue: public BoardSetCommon<BoardSetBlue> {
     BoardSubsetBlue* end()   PURE { return &at(top_); }
 
     // The boards with the given blue army
-    inline BoardSubsetBlue const& readable(ArmyId blue_id) const PURE { return cat(blue_id); }
+    BoardSubsetBlue const& readable(ArmyId blue_id) const PURE { return cat(blue_id); }
     // Make this set consist of one board
     void set_board(ArmyId blue_id, ArmyId red_id, int symmetry) COLD;
 
