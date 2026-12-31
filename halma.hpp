@@ -3574,16 +3574,16 @@ class ArmyFilter {
 // color has one of the armies that were kept in the set in between. At least one of
 // these armies must leave the start and end position of the move empty and have the
 // soldiers to jump over. (If there are very many of these armies, only some are
-// tried and the move can be accepted without finding one.)
+// tried and the move can be accepted without finding one)
 //
 // Of an army and its mirror image only one is saved, but they are tested and kept
 // separately. So the armies of both colors in a possible position have the same
-// orientation.
+// orientation
 //
 // All armies of a game that reaches the final position with that last move are kept:
 // each of them or its mirror image was saved, and a single move turns it into the
 // next army of the same color in that game, while the army of the other color was
-// kept too.
+// kept too
 class UsefulArmies {
   public:
     // Set nr_moves consists of the boards with nr_moves moves left
