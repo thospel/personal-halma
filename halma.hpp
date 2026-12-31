@@ -235,7 +235,7 @@ class JumpeeCount {
     inline void add(Lines lines) { ++count_[lines ? missing_jumpees(lines) : 0]; }
     // All nr soldiers must enter the red base, one per blue move, without any
     // other blue moves. So only red can provide extra jumpees, one per red move.
-    // red_moves is the number of red moves before the first blue move.
+    // red_moves is the number of red moves before the first blue move
     inline bool possible(uint nr, uint red_moves) const PURE {
         uint sum = 0;
         for (uint missing=0; sum < nr; ++missing) {
