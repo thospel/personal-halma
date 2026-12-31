@@ -3043,6 +3043,56 @@ class Jumpees {
     PosSet right_, left_, down_, up_, up_right_, down_left_, down_right_, up_left_;
 };
 
+// The lines (see Coord::lines()) of a group of soldiers
+struct LineSum {
+    // Lines with at least one and with at least two soldiers
+    Lines once = 0, twice = 0;
+
+    inline void add(Lines lines) {
+        twice |= once & lines;
+        once  |= lines;
+    }
+    // The lines of the group without the soldier with these lines
+    inline Lines without(Lines lines) const { return twice | (once & ~lines); }
+};
+
+// Tests if red can provide the jumpees in time (see JumpeeCount) for one blue army
+// and many red armies. Blue is to move and every remaining blue move must enter the
+// red base. The result only depends on which of the lines that the blue soldiers
+// need have no jumpee, so remember it for each combination of these lines
+class JumpeeTest {
+  public:
+    void start(Army const& blue);
+    //   lines_red: all lines with a red soldier
+    inline bool possible(Lines lines_red);
+  private:
+    static uint const RESULT_BITS = 6;
+    // Lines only uses the lower 63 bits
+    static Lines const POSSIBLE = static_cast<Lines>(1) << 63;
+    static_assert(LINES_DIAGONAL+MAX_X+MAX_Y-1 <= 63, "No bit left for the result");
+
+    bool calculate(Lines missing) const;
+
+    // Lines needed by the blue soldiers outside the red base that have no blue
+    // jumpee
+    Lines missing_;
+    // lines_needed() of these soldiers
+    array<Lines, MAX_ARMY> needed_;
+    uint nr_needed_;
+    // The lines without a jumpee, combined with POSSIBLE if the test succeeds.
+    // 0 if not used
+    array<Lines, 1 << RESULT_BITS> results_;
+};
+
+bool JumpeeTest::possible(Lines lines_red) {
+    Lines const missing = missing_ & ~lines_red;
+    if (!missing) return true;
+    Lines& result = results_[missing * UINT64_C(0x9e3779b97f4a7c15) >> (64 - RESULT_BITS)];
+    if ((result & ~POSSIBLE) != missing)
+        result = calculate(missing) ? missing | POSSIBLE : missing;
+    return result & POSSIBLE;
+}
+
 // A set of red armies: all armies that have a soldier on every position in sure
 // and no soldiers outside possible. So sure is a subset of possible
 struct RedArmies {
@@ -3066,10 +3116,37 @@ struct Reason {
 // (see NextEntry)
 class Reasons {
   public:
-    // Forget everything and start with a new blue army
-    void start(PosSet const& blue, bool spare_move) COLD;
+    // Forget everything and start with a new blue army.
+    //   id: a number that is different for each call
+    void start(PosSet const& blue, bool spare_move, uint64_t id) COLD;
     PosSet const& blue() const { return blue_; }
     bool spare_move() const { return spare_move_; }
+
+    // A number for the blue army after a move of one soldier. A soldier that enters
+    // the red base is only taken away, and then to is the same as from. If blue
+    // passes from and to are also the same. It is never 0, and different for all
+    // combinations of blue army, spare, from and to
+    //   spare: whether this is the spare move
+    inline uint64_t key(bool spare, Coord from, Coord to) const {
+        return id_ << 17 | static_cast<uint64_t>(spare) << 16 | from._pos() << 8 | to._pos();
+    }
+    // The lines that the soldiers outside the red base need and that have no jumpee.
+    //   lines_red: all lines with a red soldier
+    inline Lines missing(Lines lines_red) const {
+        return needed_.once & ~(lines_red | lines_.once);
+    }
+    // The same after the soldier on position from entered the red base, not counting
+    // that soldier as a jumpee
+    inline Lines missing_without(Coord from, Lines lines_red) const {
+        return needed_.without(from.lines_needed()) & ~(lines_red | lines_.without(from.lines()));
+    }
+    // The same after a soldier moved between two positions that are both on or both
+    // outside the red base
+    inline Lines missing_moved(Coord from, Coord to, Lines lines_red) const {
+        Lines needed = needed_.without(from.lines_needed());
+        if (!to.base_red()) needed |= to.lines_needed();
+        return needed & ~(lines_red | lines_.without(from.lines()) | to.lines());
+    }
 
     // Whether blue cannot win against this red army for a known reason
     bool explains(PosSet const& red) HOT;
@@ -3114,6 +3191,11 @@ class Reasons {
 
     PosSet blue_;
     bool spare_move_;
+    uint64_t id_;
+    // The lines of the blue soldiers
+    LineSum lines_;
+    // The lines needed by the blue soldiers outside the red base
+    LineSum needed_;
     // Work done for this blue army minus the price of all searches for a reason.
     // There is no new search while this is negative
     int64_t credit_;
@@ -3160,6 +3242,10 @@ class ReasonCache {
 
     Place& find(PosSet const& blue, bool spare_move) HOT;
 
+    // The number of blue armies so far. It is used to give each of them a different
+    // number. The places keep their blue armies when another thread continues with
+    // this cache, so the count must continue too
+    uint64_t nr_started_ = 0;
     uint64_t now_ = 0;
     array<Group, 1 << GROUP_BITS> groups_{};
     array<array<Place, WAYS>, 1 << GROUP_BITS> places_;
@@ -3215,12 +3301,25 @@ class NextEntry {
         uint64_t blue_id;
         // Whether unique_blue is the mirror image
         bool mirrored;
+        // Where the current thread remembers results of blue_to_move()
+        PosSet* cached_red;
+        uint64_t* cached_result;
     };
+    // The red army after a move
+    struct Moved {
+        // Mirrored if the blue army in the source is
+        PosSet red;
+        uint64_t hash;
+    };
+    // Prepare for blue_to_move() after a red soldier moved from position from to
+    // position to. This already asks the processor to load the remembered result.
+    // Preparing all moves of a soldier before testing them gives it time to do so
+    inline Moved prepare(Source const& source, Coord from, Coord to) const;
     // Red is to move. The game can only be won in time if red moves to one of
     // the returned positions (or passes if the result contains a red position)
     NOINLINE PosSet red_targets(Source const& source) const HOT;
-    // Blue is to move after a red soldier moved from position from to position to
-    NOINLINE bool blue_to_move(Source const& source, Coord from, Coord to) const HOT;
+    // Blue is to move after a red move
+    NOINLINE bool blue_to_move(Source const& source, Moved const& moved) const HOT;
   private:
     // Each thread remembers 2^CACHE_BITS results of blue_to_move(), 40 bytes each
     static uint const CACHE_BITS = 18;
@@ -3235,6 +3334,8 @@ class NextEntry {
     // blue army, so some of them may be impossible on a board with a red army
     struct SpareMoves {
         struct Soldier {
+            Coord pos;
+            // The set with only pos
             PosSet from;
             // Positions that can be reached by a slide, and all others
             PosSet slides, jumps;
@@ -3275,6 +3376,8 @@ class NextEntry {
         // already enter the red base
         bool urgent;
     };
+    // Each thread remembers 2^GOAL_BITS results of goal()
+    static uint const GOAL_BITS = 10;
 
     // All positions one jump away from a position in the set
     inline PosSet jumps(PosSet const& set, Jumpees const& jumpees) const;
@@ -3295,6 +3398,11 @@ class NextEntry {
     // Red is to move and the blue soldiers in outside still have to enter the
     // red base. lines are the lines with a jumpee, empty the empty positions
     Goal goal(PosSet const& outside, Lines lines, PosSet const& empty) const;
+    // The same using remembered results. Besides empty the result only depends on the
+    // blue army and on the missing lines.
+    //   blue_key: a number for the blue army (see Reasons::key())
+    //   missing:  the lines the soldiers in outside need and that have no jumpee
+    Goal goal(uint64_t blue_key, PosSet const& outside, Lines missing, PosSet const& empty) const;
     // Restrict goal.targets such that a blue soldier can enter after the red move.
     // Returns true if a blue soldier can also enter without that move.
     //   blue:     positions a blue soldier cannot use
@@ -3314,16 +3422,17 @@ class NextEntry {
     //   nr:          number of blue soldiers outside the red base
     //   red_on_base: number of red soldiers on the red base
     //   work:        what the thread needs during the look-ahead
+    //   reasons:     the reasons for this blue army
     struct Work {
         ReasonCache& reasons;
         // Number of positions looked at
         uint64_t nr_positions = 0;
     };
     bool red_possible (Work& work, PosSet const& blue, PosSet const& red, Goal goal, uint nr, uint red_on_base, int depth) const;
-    bool blue_possible(Work& work, PosSet const& blue, PosSet const& red,            uint nr, uint red_on_base, int depth) const;
+    bool blue_possible(Work& work, Reasons const& reasons, PosSet const& blue, PosSet const& red,            uint nr, uint red_on_base, int depth) const;
 
     // The same test when blue is to move and has a spare move
-    bool spare_possible(Work& work, PosSet const& blue, PosSet const& red,           uint nr, uint red_on_base, int depth) const;
+    bool spare_possible(Work& work, Reasons const& reasons, PosSet const& blue, PosSet const& red,           uint nr, uint red_on_base, int depth) const;
 
     // The same tests for a set of red armies. They return true if they would
     // return true for any of these armies. They can also return true if that is
@@ -3352,8 +3461,9 @@ class NextEntry {
     // move that is not useful no blue soldier can enter with the next blue move
     // either, whatever red does in between
     UsefulSpare useful_spare(PosSet const& blue, PosSet const& red, Jumpees const& jumpees) const HOT;
-    // Call test(blue army after the move) for each useful spare move until one
-    // returns true. Returns whether that happened
+    // Call test(blue army after the move, from, to) for each useful spare move until
+    // one returns true. from and to are the same if blue passes. Returns whether that
+    // happened
     template<class Test>
     bool any_spare_move(PosSet const& blue, PosSet const& empty, Jumpees const& jumpees, UsefulSpare const& useful, Test test) const;
 
@@ -3391,6 +3501,17 @@ class NextEntry {
     Lines needed_;
     array<PosSet, LINES_DIAGONAL+MAX_X+MAX_Y-1> needed_by_;
 };
+
+NextEntry::Moved NextEntry::prepare(Source const& source, Coord from, Coord to) const {
+    PosSet const red = (source.red - PosSet{from}) | PosSet{to};
+    Moved moved;
+    moved.red  = source.mirrored ? red.mirror() : red;
+    moved.hash = moved.red.hash();
+    size_t const index = moved.hash >> (64 - CACHE_BITS);
+    __builtin_prefetch(&source.cached_result[index]);
+    __builtin_prefetch(&source.cached_red[index]);
+    return moved;
+}
 
 extern NextEntry next_entry;
 

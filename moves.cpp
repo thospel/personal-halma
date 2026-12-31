@@ -71,6 +71,11 @@ Statistics NAME(uint thid,
     } else
         balance_mask = 0;
     ParityCount balance_count_from, balance_count;
+
+    // For the blue army and for its mirror image
+    JumpeeTest jumpee_test, jumpee_test_symmetric;
+    // The moves of one red soldier, only used if blue_look_ahead
+    array<NextEntry::Moved, MAX_TARGETS> red_moved;
 #endif
 
 #if BACKTRACK
@@ -234,6 +239,10 @@ Statistics NAME(uint thid,
                 non_blue -= image_normal.get(pos) == BLUE;
             }
         }
+        if (blue_base_only) {
+            jumpee_test.start(bZ);
+            jumpee_test_symmetric.start(bZ_symmetric);
+        }
         subset_from.compress();
 #endif // BLUE_TO_MOVE
         auto const& red_armies = subset_from.armies();
@@ -353,8 +362,10 @@ Statistics NAME(uint thid,
             // stored from the end. These can be anywhere on the board
             array<Coord, MAX_TARGETS+MAX_POSITIONS> reachable;
             uint red_top_from = 0;
+            LineSum red_lines;
             uint deep_red_empty = 2;
             if (blue_base_only) {
+                for (auto const pos: red) red_lines.add(pos.lines());
                 // Find EMPTY in the shallow red base
                 red_top_from = reachable.size()-1;
                 // Walk shallow red positions
@@ -442,14 +453,19 @@ Statistics NAME(uint thid,
                 uint64_t const hash_rest_mirrored = hash_army_mirrored - sum_hash(soldier.symmetric());
 #endif // BACKTRACK
 
+#if BLUE_TO_MOVE
                 // Lines with a jumpee, not counting the soldier that moves
                 Lines lines_rest = 0;
                 if (available_moves <= off_base_from*2+3) {
-                    for (auto const pos: BLUE_TO_MOVE ? red : blue)
+                    for (auto const pos: red)
                         lines_rest |= pos.lines();
                     for (uint i=0; i<ARMY; ++i)
                         if (i != a) lines_rest |= army[i].lines();
                 }
+#else  // BLUE_TO_MOVE
+                // Lines with a red soldier, not counting the soldier that moves
+                Lines const lines_rest = red_lines.without(soldier.lines());
+#endif // BLUE_TO_MOVE
 
                 // Jumps
                 int nr_reachable = 1;
@@ -539,11 +555,11 @@ Statistics NAME(uint thid,
                     }
                 }
 
-                for (int i=1; i < nr_reachable; ++i) {
-                    // army[a] = Coord{reachable[i]};
-                    auto const val = reachable[i];
 #if !BLUE_TO_MOVE
-                    // These tests are cheap, so do them before all others
+                // Drop the moves that these cheap tests reject and prepare the others
+                int nr_useful = 1;
+                for (int i=1; i < nr_reachable; ++i) {
+                    auto const val = reachable[i];
                     // Red can move freely inside the blue base (progress0 is 0 there).
                     // Only pass and closed_loop decide whether a turn may leave the
                     // board unchanged
@@ -572,7 +588,17 @@ Statistics NAME(uint thid,
                         }
                         continue;
                     }
+                    reachable[nr_useful] = val;
+                    if (blue_look_ahead)
+                        red_moved[nr_useful] = next_entry.prepare(source, soldier, val);
+                    ++nr_useful;
+                }
+                nr_reachable = nr_useful;
 #endif // !BLUE_TO_MOVE
+
+                for (int i=1; i < nr_reachable; ++i) {
+                    // army[a] = Coord{reachable[i]};
+                    auto const val = reachable[i];
                     if (false)
                         logger << image.str(soldier, val, BLUE_TO_MOVE ? BLUE : RED) << flush;
 #if BLUE_TO_MOVE
@@ -870,12 +896,8 @@ Statistics NAME(uint thid,
 #else  // BLUE_TO_MOVE
                         if (blue_base_only) {
                             // From here on every blue move must enter the red base
-                            Lines const lines = lines_rest | val.lines();
-                            JumpeeCount jumpee_count;
-                            for (auto const b: blue)
-                                if (!b.base_red())
-                                    jumpee_count.add(b.lines_needed() & ~lines);
-                            if (!jumpee_count.possible(off_base_from, 0)) {
+                            JumpeeTest& test = symmetry ? jumpee_test_symmetric : jumpee_test;
+                            if (!test.possible(lines_rest | val.lines())) {
                                 if (VERBOSE) {
                                     logger << "   Move " << soldier << " to " << val << "\n";
                                     logger << "   Prune not enough jumpees\n";
@@ -885,7 +907,7 @@ Statistics NAME(uint thid,
                             }
                         }
                         if (blue_look_ahead &&
-                            !next_entry.blue_to_move(source, soldier, val)) {
+                            !next_entry.blue_to_move(source, red_moved[i])) {
                             if (VERBOSE) {
                                 logger << "   Move " << soldier << " to " << val << "\n";
                                 logger << "   Prune no blue soldier can enter in time\n";
