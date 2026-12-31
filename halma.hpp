@@ -2172,7 +2172,7 @@ class BoardSubsetBlueRef: public BoardSubsetRefBase {
     BoardSubsetBlue const& armies() const PURE {
         return static_cast<BoardSubsetBlue const&>(subset_);
     }
-    void compress() {
+    inline void compress() {
         _armies().compress();
     }
   private:
