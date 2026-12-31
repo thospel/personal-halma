@@ -2586,23 +2586,15 @@ void Tables::init() {
         }
     }
 
-    medium_red_ = ARMY;
     for (uint i=0; i<nr_deep_red_; ++i) {
         Coord pos = deep_red_base_[i];
         auto j_targets = jump_targets(pos);
         for (uint r = 0; r < RULES; ++r, j_targets.next()) {
             auto const target = j_targets.current();
             if (target == pos) break;
-            if (deepness_[target] == 2) {
-                deepness_[target] = 1;
-                --medium_red_;
-            }
+            if (deepness_[target] == 2) deepness_[target] = 1;
         }
     }
-    sort(&deep_red_base_[nr_deep_red_], &deep_red_base_[ARMY],
-         [this](Coord left, Coord right) {
-             return deepness_[left] > deepness_[right];
-         });
 
     // Set up the slides from the red edge onto the red base
     edge_slides_.fill(0);

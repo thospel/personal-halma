@@ -208,20 +208,8 @@ Statistics NAME(uint thid,
         AfterMoves const after_moves_symmetric =
             after_moves(bZ_symmetric, parity_blue_symmetric, edge_slides_from_symmetric, edge_count_from);
 
-        array<ParityCount, 3> non_blue_count;
         uint32_t red_filled_from = 0;
         if (available_moves <= off_base_from*2+3) {
-            non_blue_count[0].fill(0);
-            non_blue_count[1].fill(0);
-            int i = tables.nr_deep_red();
-            while(--i >= 0) {
-                Coord const pos = tables.deep_red_base(i);
-                non_blue_count[0][pos.parity()] += image_normal.get(pos) != BLUE;
-            }
-            for (uint i=tables.medium_red(); i<ARMY; ++i) {
-                Coord const pos = tables.deep_red_base(i);
-                non_blue_count[1][pos.parity()] += image_normal.get(pos) != BLUE;
-            }
             for (uint i=0; i<ARMY; ++i) {
                 Coord const pos = tables.deep_red_base(i);
                 if (image_normal.get(pos) == BLUE)
@@ -855,32 +843,18 @@ Statistics NAME(uint thid,
                               SLIDABLE:;
                             }
 
-                            // In principle slides are still allowed, but all
-                            // blue moves must be from off base to on_base so
-                            // deep red is only accessable by blue jumps
-                            Coord sval     = symmetry ? val.symmetric() : val;
-                            Coord ssoldier = symmetry ? soldier.symmetric() : soldier;
-                            ++non_blue_count[tables.deepness(ssoldier)][ssoldier.parity()];
-                            --non_blue_count[tables.deepness(sval)][sval.parity()];
-                            if ((non_blue_count[0][0]&&!non_blue_count[1][0]) ||
-                                (non_blue_count[0][1]&&!non_blue_count[1][1]) ||
-                                (non_blue_count[0][2]&&!non_blue_count[1][2]) ||
-                                (non_blue_count[0][3]&&!non_blue_count[1][3])) {
-                                ++non_blue_count[tables.deepness(sval)][sval.parity()];
-                                --non_blue_count[tables.deepness(ssoldier)][ssoldier.parity()];
-                                if (VERBOSE) {
-                                    logger << "   Move " << soldier << " to " << val << "\n";
-                                    logger << "   Prune deep red\n";
-                                    logger.flush();
-                                }
-                                continue;
-                            }
-                            ++non_blue_count[tables.deepness(sval)][sval.parity()];
-                            --non_blue_count[tables.deepness(ssoldier)][ssoldier.parity()];
-
                             // Blue soldiers on the red base will not move
                             // anymore. Make sure they don't cut off a position
-                            // that still has to be filled
+                            // that still has to be filled.
+                            // This also covers a deep position of some parity
+                            // that still has to be filled while blue holds every
+                            // shallow position of that parity from which a jump
+                            // can reach a deep position: jumps keep the parity
+                            // and deep positions can only be entered by jumps.
+                            // Counting the open positions per parity would
+                            // therefore not reject any other board
+                            Coord sval     = symmetry ? val.symmetric() : val;
+                            Coord ssoldier = symmetry ? soldier.symmetric() : soldier;
                             uint32_t const red_filled =
                                 (red_filled_from & ~tables.red_bit(ssoldier)) |
                                 tables.red_bit(sval);
