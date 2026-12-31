@@ -3057,7 +3057,7 @@ struct Enter {
 // (see NextEntry)
 class Reasons {
   public:
-    // Forget everything and start with a new blue army.
+    // Forget everything and start with a new blue army
     //   id: a number that is different for each call
     void start(PosSet const& blue, bool spare_move, uint64_t id) COLD;
     inline PosSet const& blue() const { return blue_; }
@@ -3073,7 +3073,7 @@ class Reasons {
     inline uint64_t key(bool spare, Coord from, Coord to) const {
         return id_ << 17 | static_cast<uint64_t>(spare) << 16 | from._pos() << 8 | to._pos();
     }
-    // The lines that the soldiers outside the red base need and that have no jumpee.
+    // The lines that the soldiers outside the red base need and that have no jumpee
     //   lines_red: all lines with a red soldier
     inline Lines missing(Lines lines_red) const {
         return needed_.once & ~(lines_red | lines_.once);
@@ -3348,7 +3348,7 @@ class NextEntry {
     // The same for the lines without a jumpee that some soldier may need
     Goal find_goal(PosSet const& outside, Lines lines_missing, PosSet const& empty) const;
     // The same using remembered results. Besides empty the result only depends on the
-    // blue army and on the missing lines.
+    // blue army and on the missing lines
     //   blue_key: a number for the blue army (see Reasons::key())
     //   missing:  the lines the soldiers in outside need and that have no jumpee
     Goal goal(uint64_t blue_key, PosSet const& outside, Lines missing, PosSet const& empty) const;
