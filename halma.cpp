@@ -811,14 +811,56 @@ BoardSubsetRedBuilder::~BoardSubsetRedBuilder() {
     // logger << "Destroy BoardSubsetRedBuilder hash " << static_cast<void const *>(armies_) << " (size " << real_allocated_ << "), list " << static_cast<void const *>(army_list) << " (size " << FACTOR(real_allocated_) << ")\n" << flush;
 }
 
+// Sort red values. Returns the begin of the result, which is in the given memory or
+// in memory that stays valid until the next call by the same thread.
+// The red values of one blue army come in no particular order, so long lists get a
+// radix sort: each pass sorts on the next higher BITS bits and keeps the order of
+// values where these are equal
+static ArmyId const* radix_sort(ArmyId* begin, ArmyId* end) {
+    uint const BITS = 11;
+    ArmyId const MASK = (1 << BITS) - 1;
+    // For short lists counting costs more time than a normal sort
+    size_t const MIN_SIZE = 256;
+    static thread_local vector<ArmyId> work;
+
+    size_t const nr = end - begin;
+    if (nr < MIN_SIZE) {
+        lib_sort(begin, end);
+        return begin;
+    }
+    if (work.size() < nr) work.resize(nr + nr / 2);
+
+    ArmyId all_bits = 0;
+    for (ArmyId const* ptr = begin; ptr < end; ++ptr) all_bits |= *ptr;
+
+    ArmyId* source = begin;
+    ArmyId* target = work.data();
+    for (uint shift = 0;
+         shift < std::numeric_limits<ArmyId>::digits && all_bits >> shift;
+         shift += BITS) {
+        // First the number of values for each digit, then where the next one goes
+        array<size_t, MASK+1> index{};
+        for (size_t i = 0; i < nr; ++i) ++index[source[i] >> shift & MASK];
+        size_t sum = 0;
+        for (auto& entry: index) {
+            size_t const count = entry;
+            entry = sum;
+            sum += count;
+        }
+        for (size_t i = 0; i < nr; ++i)
+            target[index[source[i] >> shift & MASK]++] = source[i];
+        std::swap(source, target);
+    }
+    return source;
+}
+
 BoardSubsetRed BoardSubsetRedBuilder::extract(Statistics& stats) {
     auto sz = size();
     stats.boardset_try(sz);
-    auto end = armies_;
-    auto from = end - sz;
-    lib_sort(from, end);
-
-    armies_ = from;
+    auto const end = armies_;
+    armies_ -= sz;
+    ArmyId const* from = radix_sort(armies_, end);
+    ArmyId const* const from_end = from + sz;
 
     size_t const max_bytes = used_ + sz * BoardSubsetBase::MAX_BYTES;
     if (coded_.size() < max_bytes) coded_.resize(max_bytes + max_bytes / 2);
@@ -826,7 +868,7 @@ BoardSubsetRed BoardSubsetRedBuilder::extract(Statistics& stats) {
     uint8_t* to = begin;
     ArmyId nr = 0;
     ArmyId previous = 0;
-    for (; from < end; ++from)
+    for (; from < from_end; ++from)
         if (*from != previous) {
             to = BoardSubsetBase::write(to, *from - previous);
             previous = *from;
