@@ -3070,7 +3070,9 @@ void Enter::set(PosSet const& blue) {
     jump = blue;
     slide = PosSet{};
     slide_to.fill(PosSet{});
-    if (edge_count == 0) return;
+    // Without a wrong parity soldiers can only slide if their changes of parity can
+    // cancel out
+    if (edge_count == 0 || (min_slides(parity_count) == 0 && !tables.slides_can_cancel())) return;
     blue.any_of([&](Coord pos) {
         if (!pos.edge_red()) return false;
         PosSet const soldier{pos};

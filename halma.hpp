@@ -2326,10 +2326,6 @@ class Image {
         // shift count anyway, so the compiler leaves the mask out.
         return (get(target) >> (get(jumpee) & 31)) != 0;
     }
-    // (jumpee is RED or BLUE) and (target is BLUE or EMPTY)
-    inline bool blue_jumpable(Coord const jumpee, Coord const target) const PURE {
-        return ((get(target) << 2) & get(jumpee)) != 0;
-    }
     // (jumpee is RED or BLUE) and (target is RED or EMPTY)
     inline bool red_jumpable(Coord const jumpee, Coord const target) const PURE {
         return ((get(target) + 3) & get(jumpee) & 4) != 0;
