@@ -1769,95 +1769,138 @@ class BoardSubsetBase {
     //static inline constexpr ArmyId join(ArmyId id, bool flip) {
     //    return id | (flip ? ARMYID_HIGHBIT : 0);
     //}
-    ArmyId const* begin() const PURE { return &armies_[0]; }
-  protected:
-    ArmyId* begin() PURE { return &armies_[0]; }
+    // A coded list holds sorted red values without duplicates. Each value is
+    // stored as its difference with the previous one (the first one with 0), 7 bits
+    // per byte, highest bits first. The highest bit of a byte says that more bytes
+    // follow. Nearly all differences fit in one byte
 
-    ArmyId* armies_;
-    ArmyId allocated_;
+    // Largest number of bytes for one difference
+    static size_t const MAX_BYTES = 5;
+    static inline uint8_t* write(uint8_t* to, ArmyId diff) {
+        if (UNLIKELY(diff >= 0x80)) {
+            int shift = (31 - __builtin_clz(diff)) / 7 * 7;
+            do {
+                *to++ = diff >> shift | 0x80;
+                shift -= 7;
+            } while (shift);
+        }
+        *to++ = diff & 0x7f;
+        return to;
+    }
+
+    // Walks over the values of a coded list
+    class Iterator {
+      public:
+        Iterator(uint8_t const* from, ArmyId left): from_{from}, left_{left} {
+            if (left_) read();
+        }
+        ArmyId operator*() const { return value_; }
+        Iterator& operator++() {
+            if (--left_) read();
+            return *this;
+        }
+        bool operator!=(Iterator const& other) const { return left_ != other.left_; }
+      private:
+        inline void read() ALWAYS_INLINE {
+            ArmyId diff = *from_++;
+            if (UNLIKELY(diff & 0x80)) {
+                diff &= 0x7f;
+                ArmyId byte;
+                do {
+                    byte = *from_++;
+                    diff = diff << 7 | (byte & 0x7f);
+                } while (byte & 0x80);
+            }
+            value_ += diff;
+        }
+
+        uint8_t const* from_;
+        ArmyId value_ = 0;
+        // Number of values from the current one to the end of the list
+        ArmyId left_;
+    };
+
+    Iterator begin() const PURE { return Iterator{data_, left_}; }
+    Iterator end()   const PURE { return Iterator{data_, 0}; }
+    // The first value
+    ArmyId example(ArmyId& symmetry) const COLD;
+    ArmyId random_example(ArmyId& symmetry) const COLD;
+    void print(ostream& os) const;
+    void print() const { print(cout); }
+  protected:
+    bool _find(ArmyId red_id, int symmetry) const PURE;
+
+    uint8_t* data_;
+    // Number of values in the coded list
     ArmyId left_;
+    // Number of bytes in the coded list
+    ArmyId coded_;
 };
 
 // All bytes zero is an empty subset
 class BoardSubsetBlue: public BoardSubsetBase {
   public:
-    static ArmyId constexpr INITIAL_SIZE = 4;
+    // When a list is merged it gets room for this many new values per value in the
+    // list. A higher factor costs memory while a set is being filled but saves
+    // merges
+    static double constexpr ROOM_FACTOR = 0.5;
 
-    ArmyId allocated() const PURE { return allocated_; }
-    ArmyId size()      const PURE { return left_; }
+    ArmyId size() const PURE { return left_ + added_; }
     bool empty() const PURE { return size() == 0; }
-    inline void destroy() {
-        if (armies_) {
-            demallocate(armies_, allocated());
-            // logger << "Destroy BoardSubsetBlue " << static_cast<void const*>(armies_) << ": size " << allocated() << "\n" << flush;
-        }
-    }
-    ArmyId const* end()   const PURE { return &armies_[size()]; }
+    inline void destroy() { if (data_) demallocate(data_, allocated_bytes()); }
 
-    // Add red values. Returns how many duplicates were dropped to make room
+    // Add red values. Walking over the list or finding a value is only allowed
+    // after a compress(). Returns how many duplicates were dropped to make room
     inline ArmyId append(ArmyId const* values, ArmyId nr) {
-        ArmyId const dropped = nr > allocated() - size() ? make_room(nr) : 0;
-        std::copy(values, values + nr, end());
-        left_ += nr;
+        ArmyId const dropped = nr > allocated_ - coded_size() - added_ ? make_room(nr) : 0;
+        std::copy(values, values + nr, added() + added_);
+        added_ += nr;
         return dropped;
     }
-    bool find(ArmyId red_id, int symmetry) const PURE {
-        if (CHECK) {
-            if (UNLIKELY(red_id <= 0))
-                throw_logic("red_id <= 0");
-            if (UNLIKELY(red_id >= ARMYID_HIGHBIT))
-                throw_logic("red_id is too large");
-        }
-        return find(join(red_id, symmetry < 0));
-    }
-    // Sort the list and drop duplicates. Returns how many were dropped
-    NOINLINE ArmyId compress() RESTRICT;
-    ArmyId example(ArmyId& symmetry) const COLD;
-    ArmyId random_example(ArmyId& symmetry) const COLD;
-    void print(ostream& os) const;
-    void print() const { print(cout); }
-    inline size_t memory_report() const;
+    bool find(ArmyId red_id, int symmetry) const PURE { return _find(red_id, symmetry); }
+    // Code the added values, drop duplicates and free the memory that is not used.
+    // Returns how many duplicates were dropped
+    ArmyId compress() { return merge(0); }
+    size_t memory_report() const { return allocated_bytes(); }
 
   private:
-    // Make room for nr more red armies by dropping duplicates or, if there are only
-    // few of them, by allocating more memory. Returns how many were dropped
+    // Room that the coded list takes, in units of ArmyId
+    ArmyId coded_size() const PURE { return (coded_ + sizeof(ArmyId)-1) / sizeof(ArmyId); }
+    size_t allocated_bytes() const PURE { return allocated_ * sizeof(ArmyId); }
+    // The values that are not in the coded list yet
+    ArmyId* added() PURE { return reinterpret_cast<ArmyId*>(data_) + coded_size(); }
+    // Make room for nr more red values. Returns how many duplicates were dropped
     NOINLINE ArmyId make_room(ArmyId nr) RESTRICT;
+    // Merge the added values into the coded list. Leaves room for at least the given
+    // number of new values, or frees all unused memory if that is 0. Returns how
+    // many duplicates were dropped
+    NOINLINE ArmyId merge(ArmyId room) RESTRICT;
     void resize(ArmyId new_size) RESTRICT;
-    bool find(ArmyId id) const PURE;
 
-    ArmyId* end()   PURE { return &armies_[size()]; }
-
-    // The first sorted_ entries are sorted and have no duplicates
-    ArmyId sorted_;
+    // Allocated memory in units of ArmyId
+    ArmyId allocated_;
+    // Number of values behind the coded list, in the order they were added
+    ArmyId added_;
 };
 
 class BoardSetRed;
 class BoardSubsetRedBuilder;
 class BoardSubsetRed: public BoardSubsetBase {
   public:
-    inline BoardSubsetRed(ArmyId* list, ArmyId size) {
-        armies_ = list;
-        left_   = size;
+    inline BoardSubsetRed(uint8_t* data, ArmyId coded, ArmyId size) {
+        data_  = data;
+        coded_ = coded;
+        left_  = size;
     }
+    // A list in the file of the current thread. Use map() before reading it
     inline BoardSubsetRed(size_t offset, ArmyId size) {
-        armies_ = reinterpret_cast<ArmyId*>(offset);
-        left_   = size;
-        allocated_ = ::thread_id();
+        data_  = reinterpret_cast<uint8_t*>(offset);
+        coded_ = ::thread_id();
+        left_  = size;
     }
-    uint thread_id() const PURE { return allocated_; };
-    inline void destroy() {
-        if (armies_) {
-            demallocate(armies_, size());
-            // logger << "Destroy BoardSubsetRed " << static_cast<void const*>(armies_) << ": size " << size() << "\n" << flush;
-        }
-    }
-    ArmyId size()       const PURE { return left_; }
+    inline void destroy() { if (data_) demallocate(data_, coded_); }
+    ArmyId size() const PURE { return left_; }
     bool empty() const PURE { return size() == 0; }
-    ArmyId const* end() const PURE { return &armies_[size()]; }
-    ArmyId example(BoardSubsetRedBuilder const& builder, ArmyId& symmetry) const COLD;
-    ArmyId example(ArmyId& symmetry) const COLD;
-    ArmyId random_example(BoardSubsetRedBuilder const& builder, ArmyId& symmetry) const COLD;
-    ArmyId random_example(ArmyId& symmetry) const COLD;
     inline bool _insert(ArmyId red_id, int symmetry) {
         if (CHECK) {
             if (UNLIKELY(red_id <= 0))
@@ -1869,21 +1912,14 @@ class BoardSubsetRed: public BoardSubsetBase {
         return _insert(value);
     }
     bool _find(ArmyId red_id, int symmetry) const PURE {
-        if (CHECK) {
-            if (UNLIKELY(red_id <= 0))
-                throw_logic("red_id <= 0");
-            if (UNLIKELY(red_id >= ARMYID_HIGHBIT))
-                throw_logic("red_id is too large");
-        }
-        return _find(join(red_id, symmetry < 0));
+        return BoardSubsetBase::_find(red_id, symmetry);
     }
-    inline void map(BoardSetRed& set);
-    inline size_t memory_report() const;
-    void print(ostream& os) const;
+    // Change an offset in a file to an address
+    inline void map(BoardSetRed const& set);
+    size_t memory_report() const { return coded_; }
 
   private:
     bool _insert(ArmyId red_value);
-    bool _find(ArmyId red_value) const PURE;
 };
 
 class BoardSubsetRedBuilder {
@@ -1900,7 +1936,7 @@ class BoardSubsetRedBuilder {
     BoardSubsetRedBuilder(uint t, size_t allocate = INITIAL_SIZE);
     ~BoardSubsetRedBuilder();
     size_t allocated() const PURE { return allocated_; }
-    size_t size()      const PURE { return allocated() - (armies_end_ - armies_) - begin_; }
+    size_t size()      const PURE { return allocated() - (armies_end_ - armies_); }
     inline void insert(ArmyId red_id, int symmetry) {
         if (CHECK) {
             if (UNLIKELY(red_id <= 0))
@@ -1912,12 +1948,9 @@ class BoardSubsetRedBuilder {
         insert(value);
     }
     BoardSubsetRed extract(Statistics& stats);
+    // Finish the file and map it
     void flush();
-    inline void mmap();
-    inline void munmap();
-    // Read values that were written to the file, starting at index pos
-    void read(size_t pos, ArmyId* values, size_t nr) const COLD;
-    inline ArmyId* map() PURE { return army_mmap_; }
+    inline uint8_t* map() const PURE { return mmap_; }
     size_t memory_report(ostream& os, string const& prefix="") const COLD;
 
   private:
@@ -1925,13 +1958,19 @@ class BoardSubsetRedBuilder {
 
     inline void insert(ArmyId red_value) ALWAYS_INLINE;
     NOINLINE void resize() RESTRICT;
+    // Write the first used_ bytes of coded_ to the file
+    void write();
 
     ArmyId* armies_;
     ArmyId* armies_end_;
-    ArmyId* army_mmap_;
     size_t  allocated_;
-    size_t  begin_;
-    size_t  offset_;
+    // Work area for coded lists. The first used_ bytes still have to be written to
+    // the file
+    vector<uint8_t> coded_;
+    size_t used_;
+    // Size of the file after everything has been written
+    size_t offset_;
+    uint8_t* mmap_;
     string  filename_;
     Fd fd_;
 };
@@ -2003,8 +2042,6 @@ class BoardSetBlue: public BoardSetBase {
     void pre_write(uint nr_threads, size_t max_id);
     // Drop all duplicates and give the addresses that were not used back
     void post_write();
-    inline void pre_read() { }
-    inline void post_read() {}
     void clear();
     inline BoardSubsetBlue const& cat(ArmyId id) const PURE {
         return static_cast<BoardSubsetBlue const&>(subsets_[id]);
@@ -2129,9 +2166,7 @@ class BoardSetRed: public BoardSetBase {
     void clear(ArmyId size);
     void pre_write(uint n);
     void post_write();
-    void pre_read();
-    void post_read();
-    inline ArmyId* map(uint t) { return builders_[t]->map(); }
+    inline uint8_t* map(uint t) const { return builders_[t]->map(); }
     BoardSubsetRedBuilder& builder() { return *builders_[thread_id()]; }
     inline BoardSubsetRed const& cat(ArmyId id) const PURE {
         return static_cast<BoardSubsetRed const&>(subsets_[id]);
@@ -2203,8 +2238,8 @@ inline ostream& operator<<(ostream& os, BoardSetRed const& set) {
     return os;
 }
 
-void BoardSubsetRed::map(BoardSetRed& set) {
-    armies_ = set.map(allocated_) +reinterpret_cast<size_t>(armies_);
+void BoardSubsetRed::map(BoardSetRed const& set) {
+    data_ = set.map(coded_) + reinterpret_cast<size_t>(data_);
 }
 
 class BoardSetPair {
@@ -2274,11 +2309,6 @@ class BoardSubsetRedRef: public BoardSubsetRefBase {
         if (id) {
             down_size(set, armies().size());
             if (red_file) _armies().map(set);
-            if (false) {
-                for (ArmyId i=0; i < armies().size(); ++i)
-                    logger << "read_list[" << i << "]=" << armies().begin()[i] << "\n";
-                logger << "--- read_size=" << armies().size() << endl;
-            }
         }
     }
     BoardSubsetRedRef(BoardSetRed& set): BoardSubsetRedRef{set, set.next()} { }

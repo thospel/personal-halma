@@ -617,146 +617,122 @@ void Board::svg(ostream& os, uint scale, uint margin) const {
         pos.svg(os, RED,  scale);
 }
 
-bool BoardSubsetBlue::find(ArmyId red_id) const {
-    return std::binary_search(begin(), end(), red_id);
+ArmyId BoardSubsetBase::example(ArmyId& symmetry) const {
+    if (left_ == 0) throw_logic("No red value in BoardSubset");
+
+    ArmyId red_id;
+    symmetry = split(*begin(), red_id);
+    return red_id;
+}
+
+ArmyId BoardSubsetBase::random_example(ArmyId& symmetry) const {
+    if (left_ == 0) throw_logic("No red value in BoardSubset");
+
+    auto iter = begin();
+    for (ArmyId i = random(left_); i > 0; --i) ++iter;
+    ArmyId red_id;
+    symmetry = split(*iter, red_id);
+    return red_id;
+}
+
+void BoardSubsetBase::print(ostream& os) const {
+    for (ArmyId value: *this) {
+        ArmyId red_id;
+        auto symmetry = split(value, red_id);
+        os << " " << red_id << (symmetry ? "-" : "+");
+    }
+}
+
+bool BoardSubsetBase::_find(ArmyId red_id, int symmetry) const {
+    if (CHECK) {
+        if (UNLIKELY(red_id <= 0))
+            throw_logic("red_id <= 0");
+        if (UNLIKELY(red_id >= ARMYID_HIGHBIT))
+            throw_logic("red_id is too large");
+    }
+    ArmyId const red_value = join(red_id, symmetry < 0);
+    for (ArmyId value: *this)
+        if (value >= red_value) return value == red_value;
+    return false;
 }
 
 void BoardSubsetBlue::resize(ArmyId new_size) {
-    if (armies_)
-        remallocate(armies_, allocated(), new_size);
-    else
-        mallocate(armies_, new_size);
+    size_t const old_bytes = allocated_bytes();
     allocated_ = new_size;
+    if (data_)
+        remallocate(data_, old_bytes, allocated_bytes());
+    else
+        mallocate(data_, allocated_bytes());
 }
 
 ArmyId BoardSubsetBlue::make_room(ArmyId nr) {
-    // Sorting a small list costs more time than the memory is worth
-    ArmyId const MIN_SORT = 256;
+    // Coding fewer values costs more time than the memory is worth
+    ArmyId const MIN_ADDED = 64;
 
-    ArmyId const dropped = size() >= MIN_SORT ? compress() : 0;
-    // Keep a quarter of the memory free, so that the list is not full again soon
-    ArmyId new_size = max(allocated(), INITIAL_SIZE);
-    while (size() + nr > new_size - new_size / 4) new_size *= 2;
-    if (new_size != allocated()) resize(new_size);
-    return dropped;
+    if (added_ < MIN_ADDED) {
+        ArmyId const used = coded_size() + added_;
+        resize(max(used + nr, min(2 * allocated_, used + 4 * MIN_ADDED)));
+        return 0;
+    }
+    return merge(max(nr, MIN_ADDED));
 }
 
-ArmyId BoardSubsetBlue::compress() {
-    if (sorted_ == size()) return 0;
+ArmyId BoardSubsetBlue::merge(ArmyId room) {
+    static thread_local vector<uint8_t> work;
 
     ArmyId const old_size = size();
-    // Only the entries that were added since the last compress() are not sorted
-    ArmyId* const added = begin() + sorted_;
-    lib_sort(added, end());
-    ArmyId* const added_end = std::unique(added, end());
+    if (added_) {
+        ArmyId const* from = added();
+        ArmyId const* const end = from + added_;
+        lib_sort(added(), added() + added_);
 
-    if (sorted_ == 0 || added[-1] < added[0])
-        left_ = added_end - begin();
-    else {
-        // Merge. The result can never overtake the part of added that still has
-        // to be read
-        static thread_local vector<ArmyId> sorted;
-        sorted.assign(begin(), added);
-        ArmyId const* from1 = sorted.data();
-        ArmyId const* const end1 = from1 + sorted.size();
-        ArmyId const* from2 = added;
-        ArmyId* to = begin();
-        while (from1 < end1 && from2 < added_end) {
-            ArmyId const value1 = *from1;
-            ArmyId const value2 = *from2;
-            *to++ = min(value1, value2);
-            from1 += value1 <= value2;
-            from2 += value2 <= value1;
+        size_t const max_bytes = coded_ + added_ * MAX_BYTES;
+        if (work.size() < max_bytes) work.resize(max_bytes + max_bytes / 2);
+        uint8_t* to = work.data();
+        // Red values are never 0
+        ArmyId previous = 0;
+        ArmyId nr = 0;
+        auto const put = [&to, &previous, &nr](ArmyId value) {
+            if (value == previous) return;
+            to = write(to, value - previous);
+            previous = value;
+            ++nr;
+        };
+        for (ArmyId value: *this) {
+            while (from < end && *from < value) put(*from++);
+            put(value);
         }
-        to = std::copy(from1, end1, to);
-        to = std::copy(from2, static_cast<ArmyId const*>(added_end), to);
-        left_ = to - begin();
-    }
-    sorted_ = size();
+        while (from < end) put(*from++);
+
+        left_  = nr;
+        coded_ = to - work.data();
+        added_ = 0;
+        // A merge takes time in proportion to the length of the list. With room for
+        // a fixed fraction of that length every added value pays for a fixed number
+        // of merged ones, also if most added values are duplicates
+        if (room) room = max(room, static_cast<ArmyId>(ROOM_FACTOR * left_));
+        ArmyId const new_size = coded_size() + room;
+        if (new_size > allocated_ || room == 0) {
+            // Nothing in the old memory is needed
+            demallocate(data_, allocated_bytes());
+            allocated_ = new_size;
+            mallocate(data_, allocated_bytes());
+        }
+        std::copy(work.data(), to, data_);
+    } else if (room == 0 && coded_size() < allocated_)
+        resize(coded_size());
     return old_size - size();
-}
-
-ArmyId BoardSubsetBlue::example(ArmyId& symmetry) const {
-    if (empty()) throw_logic("No red value in BoardSubset");
-
-    ArmyId red_id;
-    symmetry = split(armies_[0], red_id);
-    return red_id;
-}
-
-ArmyId BoardSubsetBlue::random_example(ArmyId& symmetry) const {
-    if (empty()) throw_logic("No red value in BoardSubset");
-
-    ArmyId red_id;
-    symmetry = split(armies_[random(size())], red_id);
-    return red_id;
-}
-
-void BoardSubsetBlue::print(ostream& os) const {
-    for (ArmyId value: *this) {
-        if (value) {
-            ArmyId red_id;
-            auto symmetry = split(value, red_id);
-            os << " " << red_id << (symmetry ? "-" : "+");
-        } else {
-            os << " x";
-        }
-    }
-}
-
-ArmyId BoardSubsetRed::example(BoardSubsetRedBuilder const& builder, ArmyId& symmetry) const {
-    if (empty()) throw_logic("No red value in BoardSubsetRed");
-
-    ArmyId red_value;
-    builder.read(reinterpret_cast<size_t>(armies_), &red_value, 1);
-
-    ArmyId red_id;
-    symmetry = split(red_value, red_id);
-    return red_id;
-}
-
-ArmyId BoardSubsetRed::example(ArmyId& symmetry) const {
-    if (empty()) throw_logic("No red value in BoardSubsetRed");
-
-    ArmyId red_id;
-    symmetry = split(armies_[0], red_id);
-    return red_id;
-}
-
-ArmyId BoardSubsetRed::random_example(BoardSubsetRedBuilder const& builder, ArmyId& symmetry) const {
-    if (empty()) throw_logic("No red value in BoardSubsetRed");
-
-    ArmyId red_value;
-    builder.read(reinterpret_cast<size_t>(armies_) + random(size()), &red_value, 1);
-
-    ArmyId red_id;
-    symmetry = split(red_value, red_id);
-    return red_id;
-}
-
-ArmyId BoardSubsetRed::random_example(ArmyId& symmetry) const {
-    if (empty()) throw_logic("No red value in BoardSubsetRed");
-
-    ArmyId red_id;
-    symmetry = split(armies_[random(size())], red_id);
-    return red_id;
-}
-
-bool BoardSubsetRed::_find(ArmyId red_value) const {
-    if (!armies_) return false;
-    return any_of(armies_, armies_+size(),
-               [red_value](ArmyId value) { return value == red_value; });
 }
 
 BoardSubsetRedBuilder::BoardSubsetRedBuilder(uint t, size_t size) :
     armies_end_{nullptr},
-    army_mmap_{nullptr},
     allocated_{size},
-    begin_{0},
+    used_{0},
+    offset_{0},
+    mmap_{nullptr},
     filename_{red_file ? red_file + to_string(t) : string{}},
     fd_{-1} {
     if (red_file) {
-        offset_ = 0;
         fd_ = OpenReadWrite(filename_);
     }
 
@@ -769,7 +745,7 @@ BoardSubsetRedBuilder::~BoardSubsetRedBuilder() {
     if (armies_end_)
         demallocate(armies_end_ - allocated(), allocated());
     if (fd_ >= 0) {
-        if (army_mmap_) FdUnmap(army_mmap_, offset_);
+        if (mmap_) FdUnmap(mmap_, offset_);
         Close(fd_, filename_);
     }
     // logger << "Destroy BoardSubsetRedBuilder hash " << static_cast<void const *>(armies_) << " (size " << real_allocated_ << "), list " << static_cast<void const *>(army_list) << " (size " << FACTOR(real_allocated_) << ")\n" << flush;
@@ -782,76 +758,46 @@ BoardSubsetRed BoardSubsetRedBuilder::extract(Statistics& stats) {
     auto from = end - sz;
     lib_sort(from, end);
 
+    armies_ = from;
+
+    size_t const max_bytes = used_ + sz * BoardSubsetBase::MAX_BYTES;
+    if (coded_.size() < max_bytes) coded_.resize(max_bytes + max_bytes / 2);
+    uint8_t* const begin = coded_.data() + used_;
+    uint8_t* to = begin;
+    ArmyId nr = 0;
+    ArmyId previous = 0;
+    for (; from < end; ++from)
+        if (*from != previous) {
+            to = BoardSubsetBase::write(to, *from - previous);
+            previous = *from;
+            ++nr;
+        }
+    munneeded(armies_, PAGE_ROUND(sz));
+
+    size_t const bytes = to - begin;
     if (red_file) {
-        auto base = armies_end_ - allocated();
-        size_t b = begin_;
-        auto offset = offset_;
-        offset -= b;
-        for (ArmyId previous = 0; from < end; ++from)
-            if (*from != previous) {
-                previous = *from;
-                base[b++] = previous;
-                if (b == BLOCK) {
-                    Write(fd_, base, b * sizeof(*base), filename_);
-                    offset += b;
-                    b = 0;
-                }
-            }
-        offset += b;
-        begin_ = b;
-        armies_ = base + b;
-        munneeded(armies_, PAGE_ROUND(end - base) - b);
-        auto old_offset = offset_;
-        auto sz = offset - old_offset;
-        offset_ = offset;
-        return BoardSubsetRed(old_offset, sz);
-    } else {
-        armies_ = from;
-        auto to = from;
-        for (ArmyId previous = 0; from < end; ++from)
-            if (*from != previous) {
-                previous = *from;
-                *to++ = previous;
-            }
-
-        from = armies_;
-        size_t new_sz = to - from;
-        ArmyId* new_list = mallocate<ArmyId>(new_sz);
-        // logger << "Extract BoardSubsetRed " << static_cast<void const*>(new_list) << ": size " << sz << "\n" << flush;
-        std::copy(from, to, new_list);
-        munneeded(from, PAGE_ROUND(sz));
-
-        return BoardSubsetRed(new_list, new_sz);
+        size_t const offset = offset_;
+        offset_ += bytes;
+        used_   += bytes;
+        if (used_ >= BLOCK_BYTES) write();
+        return BoardSubsetRed(offset, nr);
     }
+    uint8_t* const data = mallocate<uint8_t>(bytes);
+    std::copy(begin, to, data);
+    return BoardSubsetRed(data, bytes, nr);
+}
+
+void BoardSubsetRedBuilder::write() {
+    Write(fd_, coded_.data(), used_, filename_);
+    used_ = 0;
 }
 
 void BoardSubsetRedBuilder::flush() {
-    auto base = armies_end_ - allocated();
-    if (begin_) {
-        size_t sz0 = begin_ * sizeof(armies_[0]);
-        size_t sz = PAGE_ROUND(sz0);
-        std::memset(&base[begin_], 0, sz-sz0);
-        Write(fd_, base, sz, filename_);
-    }
-
-    demallocate(base, allocated());
+    if (used_) write();
+    vector<uint8_t>{}.swap(coded_);
+    demallocate(armies_end_ - allocated(), allocated());
     armies_end_ = nullptr;
-}
-
-void BoardSubsetRedBuilder::read(size_t pos, ArmyId* values, size_t nr) const {
-    if (!offset_) throw_logic("Lookup in empty mmap");
-    Read(fd_, values, pos * sizeof(ArmyId), nr * sizeof(ArmyId), filename_);
-}
-
-void BoardSubsetRedBuilder::mmap() {
-    if (offset_ && !army_mmap_) FdMap(army_mmap_, fd_, offset_);
-}
-
-void BoardSubsetRedBuilder::munmap() {
-    if (offset_) {
-        FdUnmap(army_mmap_, offset_);
-        army_mmap_ = nullptr;
-    }
+    if (offset_) FdMap(mmap_, fd_, offset_);
 }
 
 void BoardSubsetRedBuilder::resize() {
@@ -861,7 +807,7 @@ void BoardSubsetRedBuilder::resize() {
     auto new_allocated = old_allocated * 2;
     remallocate(base, old_allocated, new_allocated);
     armies_end_ = base + new_allocated;
-    armies_ = base + begin_ + sz;
+    armies_ = base + sz;
     allocated_ = new_allocated;
 }
 
@@ -973,7 +919,10 @@ void BoardSetBlue::post_write() {
     atomic<ArmyId> next{from()};
     vector<future<void>> results;
     for (uint i=1; i < nr_threads_; ++i)
-        results.emplace_back(async(launch::async, [this, &next] { compress(next); }));
+        results.emplace_back(async(launch::async, [this, &next] {
+            compress(next);
+            update_allocated();
+        }));
     compress(next);
     for (auto& result: results) result.get();
 
@@ -1037,19 +986,6 @@ void BoardSetRed::post_write() {
             builder->flush();
     } else
         builders_.clear();
-}
-
-void BoardSetRed::pre_read() {
-    if (red_file) {
-        for (auto& builder: builders_)
-            builder->mmap();
-    }
-}
-
-void BoardSetRed::post_read() {
-    if (red_file)
-        for (auto& builder: builders_)
-            builder->munmap();
 }
 
 void BoardSetRed::resize() {
@@ -4229,11 +4165,6 @@ void UsefulArmies::clean(Solution const& solution, uint last_set) {
     cout << nr_useful << " of " << nr_saved << " armies and mirror images can lead to the final position\n";
 }
 
-size_t BoardSubsetBlue::memory_report() const {
-    if (armies_) return allocated();
-    return 0;
-}
-
 void BoardSetBlue::insert(Board const& board, ArmySet& armies_blue, ArmySet& armies_red) {
     Statistics dummy_stats;
 
@@ -4315,8 +4246,8 @@ size_t BoardSetBlue::memory_report(ostream& os, string const& prefix) const {
     size_t total_subset_size = 0;
     for (auto& subset: *this)
         total_subset_size += subset.memory_report();
-    os << prefix << " Total in subsets ArmyId[" << total_subset_size << "] (" << total_subset_size * sizeof(ArmyId) << " bytes)\n";
-    sz += total_subset_size * sizeof(ArmyId);
+    os << prefix << " Total in subsets: " << total_subset_size << " bytes\n";
+    sz += total_subset_size;
 
     os << prefix << "BoardSetBlue total memory = " << sz << " bytes\n";
     return sz;
@@ -4326,26 +4257,14 @@ bool BoardSubsetRed::_insert(ArmyId red_value) {
     // cout << "Insert " << red_value << "\n";
     if (!main_thread())
         throw_logic("BoardSubsetRed::_insert should not be called from a subthread");
-    if (armies_) throw_logic("Multiple single insert in BoardSubsetRed");
-
-    ArmyId* new_list = mallocate<ArmyId>(1);
-    new_list[0] = red_value;
-    *this = BoardSubsetRed{new_list, 1};
+    if (data_) throw_logic("Multiple single insert in BoardSubsetRed");
+    array<uint8_t, MAX_BYTES> work;
+    uint8_t const* const end = write(work.data(), red_value);
+    size_t const bytes = end - work.data();
+    uint8_t* const data = mallocate<uint8_t>(bytes);
+    std::copy(static_cast<uint8_t const*>(work.data()), end, data);
+    *this = BoardSubsetRed{data, static_cast<ArmyId>(bytes), 1};
     return true;
-}
-
-size_t BoardSubsetRed::memory_report() const {
-    if (armies_) return size();
-    return 0;
-}
-
-void BoardSubsetRed::print(ostream& os) const {
-    ArmyId sz = size();
-    for (ArmyId i=0; i < sz; ++i) {
-        ArmyId red_id;
-        auto symmetry = split(armies_[i], red_id);
-        os << " " << red_id << (symmetry ? "-" : "+");
-    }
 }
 
 bool BoardSetRed::_insert(ArmyId blue_id, ArmyId red_id, int symmetry) {
@@ -4415,13 +4334,11 @@ bool BoardSetRed::find(Board const& board, ArmySet const& armies_blue, ArmySet c
 Board BoardSetRed::example(ArmySet const& opponent_armies, ArmySet const& moved_armies, bool blue_moved) const {
     if (empty()) throw_logic("No board in BoardSet");
     for (ArmyId blue_id = from(); blue_id <= back_id(); ++blue_id) {
-        auto const& subset_red = at(blue_id);
+        auto subset_red = at(blue_id);
         if (subset_red.empty()) continue;
+        if (red_file) subset_red.map(*this);
         ArmyId red_id, symmetry;
-        if (red_file)
-            red_id = subset_red.example(*builders_[subset_red.thread_id()], symmetry);
-        else
-            red_id = subset_red.example(symmetry);
+        red_id = subset_red.example(symmetry);
         ArmySet const& blue_armies = blue_moved ? moved_armies : opponent_armies;
         ArmySet const& red_armies  = blue_moved ? opponent_armies : moved_armies;
         Army const blue{blue_armies, blue_id};
@@ -4438,13 +4355,11 @@ Board BoardSetRed::random_example(ArmySet const& opponent_armies, ArmySet const&
     ArmyId step = n == 1 ? 0 : random_coprime(n);
     for (ArmyId i = random(n); true; i = (i + step) % n) {
         ArmyId blue_id = from() + i;
-        auto const& subset_red = at(blue_id);
+        auto subset_red = at(blue_id);
         if (subset_red.empty()) continue;
+        if (red_file) subset_red.map(*this);
         ArmyId red_id, symmetry;
-        if (red_file)
-            red_id = subset_red.random_example(*builders_[subset_red.thread_id()], symmetry);
-        else
-            red_id = subset_red.random_example(symmetry);
+        red_id = subset_red.random_example(symmetry);
         ArmySet const& blue_armies = blue_moved ? moved_armies : opponent_armies;
         ArmySet const& red_armies  = blue_moved ? opponent_armies : moved_armies;
         Army const blue{blue_armies, blue_id};
@@ -4455,12 +4370,13 @@ Board BoardSetRed::random_example(ArmySet const& opponent_armies, ArmySet const&
 
 vector<ArmyId> BoardSetRed::largest() const {
     if (empty()) return {};
-    auto const& subset = *max_element(begin(), end(), [](auto const& left, auto const& right) {
+    auto subset = *max_element(begin(), end(), [](auto const& left, auto const& right) {
         return left.size() < right.size();
     });
-    if (!red_file) return {subset.begin(), subset.end()};
-    vector<ArmyId> values(subset.size());
-    builders_[subset.thread_id()]->read(reinterpret_cast<size_t>(subset.begin()), values.data(), values.size());
+    if (red_file) subset.map(*this);
+    vector<ArmyId> values;
+    values.reserve(subset.size());
+    for (ArmyId value: subset) values.push_back(value);
     return values;
 }
 
@@ -4477,8 +4393,8 @@ size_t BoardSetRed::memory_report(ostream& os, string const& prefix) const {
             size_t total_subset_size = 0;
             for (auto& subset: *this)
                 total_subset_size += subset.memory_report();
-            os << prefix << " Total in subsets ArmyId[" << total_subset_size << "] (" << total_subset_size * sizeof(ArmyId) << " bytes)\n";
-            sz += total_subset_size * sizeof(ArmyId);
+            os << prefix << " Total in subsets: " << total_subset_size << " bytes\n";
+            sz += total_subset_size;
         }
     } else os << "nullptr\n";
 
