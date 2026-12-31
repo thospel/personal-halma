@@ -5801,7 +5801,7 @@ void my_main(int UNUSED argc, char const* const* argv) {
               val = atoll(options.arg());
               if (val < 1)
                   throw(range_error("Y must be positive"));
-              if (val > MAX_X)
+              if (val > MAX_Y)
                   throw(range_error("Y must be <= " + to_string(MAX_Y)));
               Y = val;
               break;
