@@ -1705,6 +1705,9 @@ class BoardSubsetBase {
 
     inline Iterator begin() const PURE { return Iterator{data_, left_}; }
     inline Iterator end()   const PURE { return Iterator{data_, 0}; }
+    // The same as begin() for code outside the search, where inlining does not matter.
+    // The compiler gives a warning if it does not inline begin()
+    NOINLINE Iterator first() const PURE;
     // The first value
     ArmyId example(ArmyId& symmetry) const COLD;
     ArmyId random_example(ArmyId& symmetry) const COLD;
