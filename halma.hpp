@@ -1140,6 +1140,8 @@ class ArmySetSparse {
     //     data_arena_ refers to blocks of ArmyIds
   private:
     using GroupId = ArmyId;
+    // The group id at the start of a block can be at any address
+    using UnalignedGroupId __attribute__((aligned(1))) = GroupId;
 
     static GroupId const GROUP_ID_MAX = std::numeric_limits<GroupId>::max();
     static ArmyId const GROUP_SIZE = 64;
@@ -1268,15 +1270,15 @@ class ArmySetSparse {
             inline void init(uint i);
             inline void free();
             inline void post_convert();
-            inline GroupId& group_id_at(DataId i) PURE {
+            inline UnalignedGroupId& group_id_at(DataId i) PURE {
                 // This is an unaligned access.
                 // We could add blocksize_ padding to make it aligned...
-                return *reinterpret_cast<GroupId*>(_data(i));
+                return *reinterpret_cast<UnalignedGroupId*>(_data(i));
             }
             inline GroupId group_id_at(DataId i) const PURE {
                 // This is an unaligned access.
                 // We could add blocksize_ padding to make it aligned...
-                return *reinterpret_cast<GroupId const*>(_data(i));
+                return *reinterpret_cast<UnalignedGroupId const*>(_data(i));
             }
             inline char* data(DataId i) PURE {
                 return _data(i+sizeof(GroupId));
