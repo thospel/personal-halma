@@ -1763,9 +1763,9 @@
       <circle cx='240' cy='280' r='7' fill='red' />
       <circle cx='240' cy='300' r='7' fill='red' />
       <circle cx='280' cy='320' r='7' fill='red' />
-      <polyline points='280,320 280,280 280,240 240,200 240,160 200,120 160,80 120,120 80,120 80,80 80,40 ' stroke='black' stroke-width='2' fill='none' marker-end='url(#arrowhead)' />
+      <polyline points='240,260 240,220 200,180 160,140 160,100 120,100 80,140 40,100 40,60 ' stroke='black' stroke-width='2' fill='none' marker-end='url(#arrowhead)' />
   </svg>
-  <text x='786' y='2434' text-anchor='middle' textLength='218' lengthAdjust='spacingAndGlyphs'>40. <tspan fill='red'>n16-n14-n12-l10-l8-j6-h4-f6-d6-d4-d2</tspan></text>
+  <text x='786' y='2434' text-anchor='middle'>40. <tspan fill='red'>l13-l11-j9-h7-h5-f5-d7-b5-b3</tspan></text>
   <svg x='4' y='2444' width='220' height='220' viewBox='0 0 340 340'>
       <path d='M 10 10 L 10 330 M 30 10 L 30 330 M 50 10 L 50 330 M 70 10 L 70 330 M 90 10 L 90 330 M 110 10 L 110 330 M 130 10 L 130 330 M 150 10 L 150 330 M 170 10 L 170 330 M 190 10 L 190 330 M 210 10 L 210 330 M 230 10 L 230 330 M 250 10 L 250 330 M 270 10 L 270 330 M 290 10 L 290 330 M 310 10 L 310 330 M 330 10 L 330 330 M 10 10 L 330 10 M 10 30 L 330 30 M 10 50 L 330 50 M 10 70 L 330 70 M 10 90 L 330 90 M 10 110 L 330 110 M 10 130 L 330 130 M 10 150 L 330 150 M 10 170 L 330 170 M 10 190 L 330 190 M 10 210 L 330 210 M 10 230 L 330 230 M 10 250 L 330 250 M 10 270 L 330 270 M 10 290 L 330 290 M 10 310 L 330 310 M 10 330 L 330 330 '
             stroke='black' />
@@ -1788,7 +1788,7 @@
       <circle cx='260' cy='320' r='7' fill='turquoise' />
       <circle cx='300' cy='320' r='7' fill='turquoise' />
       <circle cx='320' cy='320' r='7' fill='turquoise' />
-      <circle cx='80' cy='40' r='7' fill='red' />
+      <circle cx='40' cy='60' r='7' fill='red' />
       <circle cx='60' cy='80' r='7' fill='red' />
       <circle cx='80' cy='100' r='7' fill='red' />
       <circle cx='140' cy='100' r='7' fill='red' />
@@ -1804,12 +1804,12 @@
       <circle cx='320' cy='220' r='7' fill='red' />
       <circle cx='240' cy='240' r='7' fill='red' />
       <circle cx='320' cy='240' r='7' fill='red' />
-      <circle cx='240' cy='260' r='7' fill='red' />
       <circle cx='240' cy='280' r='7' fill='red' />
       <circle cx='240' cy='300' r='7' fill='red' />
-      <polyline points='40,80 80,80 80,120 120,120 160,80 200,120 240,160 240,200 280,240 280,280 280,320 ' stroke='black' stroke-width='2' fill='none' marker-end='url(#arrowhead)' />
+      <circle cx='280' cy='320' r='7' fill='red' />
+      <polyline points='40,80 80,80 80,120 120,120 160,80 200,120 240,160 240,200 280,240 280,280 240,320 ' stroke='black' stroke-width='2' fill='none' marker-end='url(#arrowhead)' />
   </svg>
-  <text x='114' y='2678' text-anchor='middle' textLength='218' lengthAdjust='spacingAndGlyphs'>41. <tspan fill='blue'>b4-d4-d6-f6-h4-j6-l8-l10-n12-n14-n16</tspan></text>
+  <text x='114' y='2678' text-anchor='middle' textLength='218' lengthAdjust='spacingAndGlyphs'>41. <tspan fill='blue'>b4-d4-d6-f6-h4-j6-l8-l10-n12-n14-l16</tspan></text>
   <svg x='228' y='2444' width='220' height='220' viewBox='0 0 340 340'>
       <path d='M 10 10 L 10 330 M 30 10 L 30 330 M 50 10 L 50 330 M 70 10 L 70 330 M 90 10 L 90 330 M 110 10 L 110 330 M 130 10 L 130 330 M 150 10 L 150 330 M 170 10 L 170 330 M 190 10 L 190 330 M 210 10 L 210 330 M 230 10 L 230 330 M 250 10 L 250 330 M 270 10 L 270 330 M 290 10 L 290 330 M 310 10 L 310 330 M 330 10 L 330 330 M 10 10 L 330 10 M 10 30 L 330 30 M 10 50 L 330 50 M 10 70 L 330 70 M 10 90 L 330 90 M 10 110 L 330 110 M 10 130 L 330 130 M 10 150 L 330 150 M 10 170 L 330 170 M 10 190 L 330 190 M 10 210 L 330 210 M 10 230 L 330 230 M 10 250 L 330 250 M 10 270 L 330 270 M 10 290 L 330 290 M 10 310 L 330 310 M 10 330 L 330 330 '
             stroke='black' />
@@ -1828,11 +1828,11 @@
       <circle cx='280' cy='300' r='7' fill='turquoise' />
       <circle cx='300' cy='300' r='7' fill='turquoise' />
       <circle cx='320' cy='300' r='7' fill='turquoise' />
+      <circle cx='240' cy='320' r='7' fill='turquoise' />
       <circle cx='260' cy='320' r='7' fill='turquoise' />
-      <circle cx='280' cy='320' r='7' fill='turquoise' />
       <circle cx='300' cy='320' r='7' fill='turquoise' />
       <circle cx='320' cy='320' r='7' fill='turquoise' />
-      <circle cx='80' cy='40' r='7' fill='red' />
+      <circle cx='40' cy='60' r='7' fill='red' />
       <circle cx='60' cy='80' r='7' fill='red' />
       <circle cx='80' cy='100' r='7' fill='red' />
       <circle cx='140' cy='100' r='7' fill='red' />
@@ -1848,12 +1848,12 @@
       <circle cx='320' cy='220' r='7' fill='red' />
       <circle cx='240' cy='240' r='7' fill='red' />
       <circle cx='320' cy='240' r='7' fill='red' />
-      <circle cx='240' cy='260' r='7' fill='red' />
       <circle cx='240' cy='280' r='7' fill='red' />
       <circle cx='240' cy='300' r='7' fill='red' />
-      <polyline points='240,260 240,220 200,180 160,140 160,100 200,100 ' stroke='black' stroke-width='2' fill='none' marker-end='url(#arrowhead)' />
+      <circle cx='280' cy='320' r='7' fill='red' />
+      <polyline points='240,300 240,260 240,220 200,180 160,140 160,100 200,100 ' stroke='black' stroke-width='2' fill='none' marker-end='url(#arrowhead)' />
   </svg>
-  <text x='338' y='2678' text-anchor='middle'>42. <tspan fill='red'>l13-l11-j9-h7-h5-j5</tspan></text>
+  <text x='338' y='2678' text-anchor='middle'>42. <tspan fill='red'>l15-l13-l11-j9-h7-h5-j5</tspan></text>
   <svg x='452' y='2444' width='220' height='220' viewBox='0 0 340 340'>
       <path d='M 10 10 L 10 330 M 30 10 L 30 330 M 50 10 L 50 330 M 70 10 L 70 330 M 90 10 L 90 330 M 110 10 L 110 330 M 130 10 L 130 330 M 150 10 L 150 330 M 170 10 L 170 330 M 190 10 L 190 330 M 210 10 L 210 330 M 230 10 L 230 330 M 250 10 L 250 330 M 270 10 L 270 330 M 290 10 L 290 330 M 310 10 L 310 330 M 330 10 L 330 330 M 10 10 L 330 10 M 10 30 L 330 30 M 10 50 L 330 50 M 10 70 L 330 70 M 10 90 L 330 90 M 10 110 L 330 110 M 10 130 L 330 130 M 10 150 L 330 150 M 10 170 L 330 170 M 10 190 L 330 190 M 10 210 L 330 210 M 10 230 L 330 230 M 10 250 L 330 250 M 10 270 L 330 270 M 10 290 L 330 290 M 10 310 L 330 310 M 10 330 L 330 330 '
             stroke='black' />
@@ -1872,11 +1872,11 @@
       <circle cx='280' cy='300' r='7' fill='turquoise' />
       <circle cx='300' cy='300' r='7' fill='turquoise' />
       <circle cx='320' cy='300' r='7' fill='turquoise' />
+      <circle cx='240' cy='320' r='7' fill='turquoise' />
       <circle cx='260' cy='320' r='7' fill='turquoise' />
-      <circle cx='280' cy='320' r='7' fill='turquoise' />
       <circle cx='300' cy='320' r='7' fill='turquoise' />
       <circle cx='320' cy='320' r='7' fill='turquoise' />
-      <circle cx='80' cy='40' r='7' fill='red' />
+      <circle cx='40' cy='60' r='7' fill='red' />
       <circle cx='60' cy='80' r='7' fill='red' />
       <circle cx='80' cy='100' r='7' fill='red' />
       <circle cx='140' cy='100' r='7' fill='red' />
@@ -1894,16 +1894,16 @@
       <circle cx='240' cy='240' r='7' fill='red' />
       <circle cx='320' cy='240' r='7' fill='red' />
       <circle cx='240' cy='280' r='7' fill='red' />
-      <circle cx='240' cy='300' r='7' fill='red' />
-      <polyline points='160,120 200,80 200,120 240,160 240,200 280,240 280,280 240,320 ' stroke='black' stroke-width='2' fill='none' marker-end='url(#arrowhead)' />
+      <circle cx='280' cy='320' r='7' fill='red' />
+      <polyline points='80,60 40,100 80,140 120,100 160,100 160,140 200,180 240,220 240,260 240,300 ' stroke='black' stroke-width='2' fill='none' marker-end='url(#arrowhead)' />
   </svg>
-  <text x='562' y='2678' text-anchor='middle'>43. <tspan fill='blue'>h6-j4-j6-l8-l10-n12-n14-l16</tspan></text>
+  <text x='562' y='2678' text-anchor='middle' textLength='218' lengthAdjust='spacingAndGlyphs'>43. <tspan fill='blue'>d3-b5-d7-f5-h5-h7-j9-l11-l13-l15</tspan></text>
   <svg x='676' y='2444' width='220' height='220' viewBox='0 0 340 340'>
       <path d='M 10 10 L 10 330 M 30 10 L 30 330 M 50 10 L 50 330 M 70 10 L 70 330 M 90 10 L 90 330 M 110 10 L 110 330 M 130 10 L 130 330 M 150 10 L 150 330 M 170 10 L 170 330 M 190 10 L 190 330 M 210 10 L 210 330 M 230 10 L 230 330 M 250 10 L 250 330 M 270 10 L 270 330 M 290 10 L 290 330 M 310 10 L 310 330 M 330 10 L 330 330 M 10 10 L 330 10 M 10 30 L 330 30 M 10 50 L 330 50 M 10 70 L 330 70 M 10 90 L 330 90 M 10 110 L 330 110 M 10 130 L 330 130 M 10 150 L 330 150 M 10 170 L 330 170 M 10 190 L 330 190 M 10 210 L 330 210 M 10 230 L 330 230 M 10 250 L 330 250 M 10 270 L 330 270 M 10 290 L 330 290 M 10 310 L 330 310 M 10 330 L 330 330 '
             stroke='black' />
       <circle cx='40' cy='40' r='7' fill='turquoise' />
-      <circle cx='80' cy='60' r='7' fill='turquoise' />
       <circle cx='120' cy='80' r='7' fill='turquoise' />
+      <circle cx='160' cy='120' r='7' fill='turquoise' />
       <circle cx='300' cy='240' r='7' fill='turquoise' />
       <circle cx='280' cy='260' r='7' fill='turquoise' />
       <circle cx='300' cy='260' r='7' fill='turquoise' />
@@ -1911,16 +1911,16 @@
       <circle cx='260' cy='280' r='7' fill='turquoise' />
       <circle cx='300' cy='280' r='7' fill='turquoise' />
       <circle cx='320' cy='280' r='7' fill='turquoise' />
+      <circle cx='240' cy='300' r='7' fill='turquoise' />
       <circle cx='260' cy='300' r='7' fill='turquoise' />
       <circle cx='280' cy='300' r='7' fill='turquoise' />
       <circle cx='300' cy='300' r='7' fill='turquoise' />
       <circle cx='320' cy='300' r='7' fill='turquoise' />
       <circle cx='240' cy='320' r='7' fill='turquoise' />
       <circle cx='260' cy='320' r='7' fill='turquoise' />
-      <circle cx='280' cy='320' r='7' fill='turquoise' />
       <circle cx='300' cy='320' r='7' fill='turquoise' />
       <circle cx='320' cy='320' r='7' fill='turquoise' />
-      <circle cx='80' cy='40' r='7' fill='red' />
+      <circle cx='40' cy='60' r='7' fill='red' />
       <circle cx='60' cy='80' r='7' fill='red' />
       <circle cx='80' cy='100' r='7' fill='red' />
       <circle cx='140' cy='100' r='7' fill='red' />
@@ -1938,152 +1938,64 @@
       <circle cx='240' cy='240' r='7' fill='red' />
       <circle cx='320' cy='240' r='7' fill='red' />
       <circle cx='240' cy='280' r='7' fill='red' />
-      <circle cx='240' cy='300' r='7' fill='red' />
-      <polyline points='240,300 220,280 ' stroke='black' stroke-width='2' fill='none' marker-end='url(#arrowhead)' />
+      <circle cx='280' cy='320' r='7' fill='red' />
+      <polyline points='280,320 280,280 280,240 280,200 ' stroke='black' stroke-width='2' fill='none' marker-end='url(#arrowhead)' />
   </svg>
-  <text x='786' y='2678' text-anchor='middle'>44. <tspan fill='red'>l15-k14</tspan></text>
+  <text x='786' y='2678' text-anchor='middle'>44. <tspan fill='red'>n16-n14-n12-n10</tspan></text>
   <svg x='4' y='2688' width='220' height='220' viewBox='0 0 340 340'>
       <path d='M 10 10 L 10 330 M 30 10 L 30 330 M 50 10 L 50 330 M 70 10 L 70 330 M 90 10 L 90 330 M 110 10 L 110 330 M 130 10 L 130 330 M 150 10 L 150 330 M 170 10 L 170 330 M 190 10 L 190 330 M 210 10 L 210 330 M 230 10 L 230 330 M 250 10 L 250 330 M 270 10 L 270 330 M 290 10 L 290 330 M 310 10 L 310 330 M 330 10 L 330 330 M 10 10 L 330 10 M 10 30 L 330 30 M 10 50 L 330 50 M 10 70 L 330 70 M 10 90 L 330 90 M 10 110 L 330 110 M 10 130 L 330 130 M 10 150 L 330 150 M 10 170 L 330 170 M 10 190 L 330 190 M 10 210 L 330 210 M 10 230 L 330 230 M 10 250 L 330 250 M 10 270 L 330 270 M 10 290 L 330 290 M 10 310 L 330 310 M 10 330 L 330 330 '
             stroke='black' />
       <circle cx='40' cy='40' r='7' fill='turquoise' />
-      <circle cx='80' cy='60' r='7' fill='turquoise' />
+      <circle cx='120' cy='80' r='7' fill='turquoise' />
+      <circle cx='160' cy='120' r='7' fill='turquoise' />
+      <circle cx='300' cy='240' r='7' fill='turquoise' />
+      <circle cx='280' cy='260' r='7' fill='turquoise' />
+      <circle cx='300' cy='260' r='7' fill='turquoise' />
+      <circle cx='320' cy='260' r='7' fill='turquoise' />
+      <circle cx='260' cy='280' r='7' fill='turquoise' />
+      <circle cx='300' cy='280' r='7' fill='turquoise' />
+      <circle cx='320' cy='280' r='7' fill='turquoise' />
+      <circle cx='240' cy='300' r='7' fill='turquoise' />
+      <circle cx='260' cy='300' r='7' fill='turquoise' />
+      <circle cx='280' cy='300' r='7' fill='turquoise' />
+      <circle cx='300' cy='300' r='7' fill='turquoise' />
+      <circle cx='320' cy='300' r='7' fill='turquoise' />
+      <circle cx='240' cy='320' r='7' fill='turquoise' />
+      <circle cx='260' cy='320' r='7' fill='turquoise' />
+      <circle cx='300' cy='320' r='7' fill='turquoise' />
+      <circle cx='320' cy='320' r='7' fill='turquoise' />
+      <circle cx='40' cy='60' r='7' fill='red' />
+      <circle cx='60' cy='80' r='7' fill='red' />
+      <circle cx='80' cy='100' r='7' fill='red' />
+      <circle cx='140' cy='100' r='7' fill='red' />
+      <circle cx='180' cy='100' r='7' fill='red' />
+      <circle cx='200' cy='100' r='7' fill='red' />
+      <circle cx='60' cy='120' r='7' fill='red' />
+      <circle cx='100' cy='120' r='7' fill='red' />
+      <circle cx='220' cy='140' r='7' fill='red' />
+      <circle cx='180' cy='160' r='7' fill='red' />
+      <circle cx='240' cy='180' r='7' fill='red' />
+      <circle cx='220' cy='200' r='7' fill='red' />
+      <circle cx='280' cy='200' r='7' fill='red' />
+      <circle cx='260' cy='220' r='7' fill='red' />
+      <circle cx='280' cy='220' r='7' fill='red' />
+      <circle cx='320' cy='220' r='7' fill='red' />
+      <circle cx='240' cy='240' r='7' fill='red' />
+      <circle cx='320' cy='240' r='7' fill='red' />
+      <circle cx='240' cy='280' r='7' fill='red' />
+      <polyline points='160,120 200,80 200,120 240,160 240,200 280,240 280,280 280,320 ' stroke='black' stroke-width='2' fill='none' marker-end='url(#arrowhead)' />
+  </svg>
+  <text x='114' y='2922' text-anchor='middle'>45. <tspan fill='blue'>h6-j4-j6-l8-l10-n12-n14-n16</tspan></text>
+  <svg x='228' y='2688' width='220' height='220' viewBox='0 0 340 340'>
+      <path d='M 10 10 L 10 330 M 30 10 L 30 330 M 50 10 L 50 330 M 70 10 L 70 330 M 90 10 L 90 330 M 110 10 L 110 330 M 130 10 L 130 330 M 150 10 L 150 330 M 170 10 L 170 330 M 190 10 L 190 330 M 210 10 L 210 330 M 230 10 L 230 330 M 250 10 L 250 330 M 270 10 L 270 330 M 290 10 L 290 330 M 310 10 L 310 330 M 330 10 L 330 330 M 10 10 L 330 10 M 10 30 L 330 30 M 10 50 L 330 50 M 10 70 L 330 70 M 10 90 L 330 90 M 10 110 L 330 110 M 10 130 L 330 130 M 10 150 L 330 150 M 10 170 L 330 170 M 10 190 L 330 190 M 10 210 L 330 210 M 10 230 L 330 230 M 10 250 L 330 250 M 10 270 L 330 270 M 10 290 L 330 290 M 10 310 L 330 310 M 10 330 L 330 330 '
+            stroke='black' />
+      <circle cx='40' cy='40' r='7' fill='turquoise' />
       <circle cx='120' cy='80' r='7' fill='turquoise' />
       <circle cx='300' cy='240' r='7' fill='turquoise' />
       <circle cx='280' cy='260' r='7' fill='turquoise' />
       <circle cx='300' cy='260' r='7' fill='turquoise' />
       <circle cx='320' cy='260' r='7' fill='turquoise' />
       <circle cx='260' cy='280' r='7' fill='turquoise' />
-      <circle cx='300' cy='280' r='7' fill='turquoise' />
-      <circle cx='320' cy='280' r='7' fill='turquoise' />
-      <circle cx='260' cy='300' r='7' fill='turquoise' />
-      <circle cx='280' cy='300' r='7' fill='turquoise' />
-      <circle cx='300' cy='300' r='7' fill='turquoise' />
-      <circle cx='320' cy='300' r='7' fill='turquoise' />
-      <circle cx='240' cy='320' r='7' fill='turquoise' />
-      <circle cx='260' cy='320' r='7' fill='turquoise' />
-      <circle cx='280' cy='320' r='7' fill='turquoise' />
-      <circle cx='300' cy='320' r='7' fill='turquoise' />
-      <circle cx='320' cy='320' r='7' fill='turquoise' />
-      <circle cx='80' cy='40' r='7' fill='red' />
-      <circle cx='60' cy='80' r='7' fill='red' />
-      <circle cx='80' cy='100' r='7' fill='red' />
-      <circle cx='140' cy='100' r='7' fill='red' />
-      <circle cx='180' cy='100' r='7' fill='red' />
-      <circle cx='200' cy='100' r='7' fill='red' />
-      <circle cx='60' cy='120' r='7' fill='red' />
-      <circle cx='100' cy='120' r='7' fill='red' />
-      <circle cx='220' cy='140' r='7' fill='red' />
-      <circle cx='180' cy='160' r='7' fill='red' />
-      <circle cx='240' cy='180' r='7' fill='red' />
-      <circle cx='220' cy='200' r='7' fill='red' />
-      <circle cx='260' cy='220' r='7' fill='red' />
-      <circle cx='280' cy='220' r='7' fill='red' />
-      <circle cx='320' cy='220' r='7' fill='red' />
-      <circle cx='240' cy='240' r='7' fill='red' />
-      <circle cx='320' cy='240' r='7' fill='red' />
-      <circle cx='220' cy='280' r='7' fill='red' />
-      <circle cx='240' cy='280' r='7' fill='red' />
-      <polyline points='120,80 160,120 200,80 200,120 240,160 240,200 280,240 280,280 ' stroke='black' stroke-width='2' fill='none' marker-end='url(#arrowhead)' />
-  </svg>
-  <text x='114' y='2922' text-anchor='middle'>45. <tspan fill='blue'>f4-h6-j4-j6-l8-l10-n12-n14</tspan></text>
-  <svg x='228' y='2688' width='220' height='220' viewBox='0 0 340 340'>
-      <path d='M 10 10 L 10 330 M 30 10 L 30 330 M 50 10 L 50 330 M 70 10 L 70 330 M 90 10 L 90 330 M 110 10 L 110 330 M 130 10 L 130 330 M 150 10 L 150 330 M 170 10 L 170 330 M 190 10 L 190 330 M 210 10 L 210 330 M 230 10 L 230 330 M 250 10 L 250 330 M 270 10 L 270 330 M 290 10 L 290 330 M 310 10 L 310 330 M 330 10 L 330 330 M 10 10 L 330 10 M 10 30 L 330 30 M 10 50 L 330 50 M 10 70 L 330 70 M 10 90 L 330 90 M 10 110 L 330 110 M 10 130 L 330 130 M 10 150 L 330 150 M 10 170 L 330 170 M 10 190 L 330 190 M 10 210 L 330 210 M 10 230 L 330 230 M 10 250 L 330 250 M 10 270 L 330 270 M 10 290 L 330 290 M 10 310 L 330 310 M 10 330 L 330 330 '
-            stroke='black' />
-      <circle cx='40' cy='40' r='7' fill='turquoise' />
-      <circle cx='80' cy='60' r='7' fill='turquoise' />
-      <circle cx='300' cy='240' r='7' fill='turquoise' />
-      <circle cx='280' cy='260' r='7' fill='turquoise' />
-      <circle cx='300' cy='260' r='7' fill='turquoise' />
-      <circle cx='320' cy='260' r='7' fill='turquoise' />
-      <circle cx='260' cy='280' r='7' fill='turquoise' />
-      <circle cx='280' cy='280' r='7' fill='turquoise' />
-      <circle cx='300' cy='280' r='7' fill='turquoise' />
-      <circle cx='320' cy='280' r='7' fill='turquoise' />
-      <circle cx='260' cy='300' r='7' fill='turquoise' />
-      <circle cx='280' cy='300' r='7' fill='turquoise' />
-      <circle cx='300' cy='300' r='7' fill='turquoise' />
-      <circle cx='320' cy='300' r='7' fill='turquoise' />
-      <circle cx='240' cy='320' r='7' fill='turquoise' />
-      <circle cx='260' cy='320' r='7' fill='turquoise' />
-      <circle cx='280' cy='320' r='7' fill='turquoise' />
-      <circle cx='300' cy='320' r='7' fill='turquoise' />
-      <circle cx='320' cy='320' r='7' fill='turquoise' />
-      <circle cx='80' cy='40' r='7' fill='red' />
-      <circle cx='60' cy='80' r='7' fill='red' />
-      <circle cx='80' cy='100' r='7' fill='red' />
-      <circle cx='140' cy='100' r='7' fill='red' />
-      <circle cx='180' cy='100' r='7' fill='red' />
-      <circle cx='200' cy='100' r='7' fill='red' />
-      <circle cx='60' cy='120' r='7' fill='red' />
-      <circle cx='100' cy='120' r='7' fill='red' />
-      <circle cx='220' cy='140' r='7' fill='red' />
-      <circle cx='180' cy='160' r='7' fill='red' />
-      <circle cx='240' cy='180' r='7' fill='red' />
-      <circle cx='220' cy='200' r='7' fill='red' />
-      <circle cx='260' cy='220' r='7' fill='red' />
-      <circle cx='280' cy='220' r='7' fill='red' />
-      <circle cx='320' cy='220' r='7' fill='red' />
-      <circle cx='240' cy='240' r='7' fill='red' />
-      <circle cx='320' cy='240' r='7' fill='red' />
-      <circle cx='220' cy='280' r='7' fill='red' />
-      <circle cx='240' cy='280' r='7' fill='red' />
-      <polyline points='320,240 280,240 240,200 240,160 200,120 200,80 160,120 ' stroke='black' stroke-width='2' fill='none' marker-end='url(#arrowhead)' />
-  </svg>
-  <text x='338' y='2922' text-anchor='middle'>46. <tspan fill='red'>p12-n12-l10-l8-j6-j4-h6</tspan></text>
-  <svg x='452' y='2688' width='220' height='220' viewBox='0 0 340 340'>
-      <path d='M 10 10 L 10 330 M 30 10 L 30 330 M 50 10 L 50 330 M 70 10 L 70 330 M 90 10 L 90 330 M 110 10 L 110 330 M 130 10 L 130 330 M 150 10 L 150 330 M 170 10 L 170 330 M 190 10 L 190 330 M 210 10 L 210 330 M 230 10 L 230 330 M 250 10 L 250 330 M 270 10 L 270 330 M 290 10 L 290 330 M 310 10 L 310 330 M 330 10 L 330 330 M 10 10 L 330 10 M 10 30 L 330 30 M 10 50 L 330 50 M 10 70 L 330 70 M 10 90 L 330 90 M 10 110 L 330 110 M 10 130 L 330 130 M 10 150 L 330 150 M 10 170 L 330 170 M 10 190 L 330 190 M 10 210 L 330 210 M 10 230 L 330 230 M 10 250 L 330 250 M 10 270 L 330 270 M 10 290 L 330 290 M 10 310 L 330 310 M 10 330 L 330 330 '
-            stroke='black' />
-      <circle cx='40' cy='40' r='7' fill='turquoise' />
-      <circle cx='80' cy='60' r='7' fill='turquoise' />
-      <circle cx='300' cy='240' r='7' fill='turquoise' />
-      <circle cx='280' cy='260' r='7' fill='turquoise' />
-      <circle cx='300' cy='260' r='7' fill='turquoise' />
-      <circle cx='320' cy='260' r='7' fill='turquoise' />
-      <circle cx='260' cy='280' r='7' fill='turquoise' />
-      <circle cx='280' cy='280' r='7' fill='turquoise' />
-      <circle cx='300' cy='280' r='7' fill='turquoise' />
-      <circle cx='320' cy='280' r='7' fill='turquoise' />
-      <circle cx='260' cy='300' r='7' fill='turquoise' />
-      <circle cx='280' cy='300' r='7' fill='turquoise' />
-      <circle cx='300' cy='300' r='7' fill='turquoise' />
-      <circle cx='320' cy='300' r='7' fill='turquoise' />
-      <circle cx='240' cy='320' r='7' fill='turquoise' />
-      <circle cx='260' cy='320' r='7' fill='turquoise' />
-      <circle cx='280' cy='320' r='7' fill='turquoise' />
-      <circle cx='300' cy='320' r='7' fill='turquoise' />
-      <circle cx='320' cy='320' r='7' fill='turquoise' />
-      <circle cx='80' cy='40' r='7' fill='red' />
-      <circle cx='60' cy='80' r='7' fill='red' />
-      <circle cx='80' cy='100' r='7' fill='red' />
-      <circle cx='140' cy='100' r='7' fill='red' />
-      <circle cx='180' cy='100' r='7' fill='red' />
-      <circle cx='200' cy='100' r='7' fill='red' />
-      <circle cx='60' cy='120' r='7' fill='red' />
-      <circle cx='100' cy='120' r='7' fill='red' />
-      <circle cx='160' cy='120' r='7' fill='red' />
-      <circle cx='220' cy='140' r='7' fill='red' />
-      <circle cx='180' cy='160' r='7' fill='red' />
-      <circle cx='240' cy='180' r='7' fill='red' />
-      <circle cx='220' cy='200' r='7' fill='red' />
-      <circle cx='260' cy='220' r='7' fill='red' />
-      <circle cx='280' cy='220' r='7' fill='red' />
-      <circle cx='320' cy='220' r='7' fill='red' />
-      <circle cx='240' cy='240' r='7' fill='red' />
-      <circle cx='220' cy='280' r='7' fill='red' />
-      <circle cx='240' cy='280' r='7' fill='red' />
-      <polyline points='80,60 40,100 80,140 120,100 160,100 160,140 200,180 240,220 240,260 240,300 ' stroke='black' stroke-width='2' fill='none' marker-end='url(#arrowhead)' />
-  </svg>
-  <text x='562' y='2922' text-anchor='middle' textLength='218' lengthAdjust='spacingAndGlyphs'>47. <tspan fill='blue'>d3-b5-d7-f5-h5-h7-j9-l11-l13-l15</tspan></text>
-  <svg x='676' y='2688' width='220' height='220' viewBox='0 0 340 340'>
-      <path d='M 10 10 L 10 330 M 30 10 L 30 330 M 50 10 L 50 330 M 70 10 L 70 330 M 90 10 L 90 330 M 110 10 L 110 330 M 130 10 L 130 330 M 150 10 L 150 330 M 170 10 L 170 330 M 190 10 L 190 330 M 210 10 L 210 330 M 230 10 L 230 330 M 250 10 L 250 330 M 270 10 L 270 330 M 290 10 L 290 330 M 310 10 L 310 330 M 330 10 L 330 330 M 10 10 L 330 10 M 10 30 L 330 30 M 10 50 L 330 50 M 10 70 L 330 70 M 10 90 L 330 90 M 10 110 L 330 110 M 10 130 L 330 130 M 10 150 L 330 150 M 10 170 L 330 170 M 10 190 L 330 190 M 10 210 L 330 210 M 10 230 L 330 230 M 10 250 L 330 250 M 10 270 L 330 270 M 10 290 L 330 290 M 10 310 L 330 310 M 10 330 L 330 330 '
-            stroke='black' />
-      <circle cx='40' cy='40' r='7' fill='turquoise' />
-      <circle cx='300' cy='240' r='7' fill='turquoise' />
-      <circle cx='280' cy='260' r='7' fill='turquoise' />
-      <circle cx='300' cy='260' r='7' fill='turquoise' />
-      <circle cx='320' cy='260' r='7' fill='turquoise' />
-      <circle cx='260' cy='280' r='7' fill='turquoise' />
-      <circle cx='280' cy='280' r='7' fill='turquoise' />
       <circle cx='300' cy='280' r='7' fill='turquoise' />
       <circle cx='320' cy='280' r='7' fill='turquoise' />
       <circle cx='240' cy='300' r='7' fill='turquoise' />
@@ -2096,7 +2008,7 @@
       <circle cx='280' cy='320' r='7' fill='turquoise' />
       <circle cx='300' cy='320' r='7' fill='turquoise' />
       <circle cx='320' cy='320' r='7' fill='turquoise' />
-      <circle cx='80' cy='40' r='7' fill='red' />
+      <circle cx='40' cy='60' r='7' fill='red' />
       <circle cx='60' cy='80' r='7' fill='red' />
       <circle cx='80' cy='100' r='7' fill='red' />
       <circle cx='140' cy='100' r='7' fill='red' />
@@ -2104,30 +2016,118 @@
       <circle cx='200' cy='100' r='7' fill='red' />
       <circle cx='60' cy='120' r='7' fill='red' />
       <circle cx='100' cy='120' r='7' fill='red' />
-      <circle cx='160' cy='120' r='7' fill='red' />
       <circle cx='220' cy='140' r='7' fill='red' />
       <circle cx='180' cy='160' r='7' fill='red' />
       <circle cx='240' cy='180' r='7' fill='red' />
       <circle cx='220' cy='200' r='7' fill='red' />
+      <circle cx='280' cy='200' r='7' fill='red' />
       <circle cx='260' cy='220' r='7' fill='red' />
       <circle cx='280' cy='220' r='7' fill='red' />
       <circle cx='320' cy='220' r='7' fill='red' />
       <circle cx='240' cy='240' r='7' fill='red' />
-      <circle cx='220' cy='280' r='7' fill='red' />
+      <circle cx='320' cy='240' r='7' fill='red' />
       <circle cx='240' cy='280' r='7' fill='red' />
-      <polyline points='80,40 60,60 ' stroke='black' stroke-width='2' fill='none' marker-end='url(#arrowhead)' />
+      <polyline points='320,240 280,240 240,200 200,200 ' stroke='black' stroke-width='2' fill='none' marker-end='url(#arrowhead)' />
   </svg>
-  <text x='786' y='2922' text-anchor='middle'>48. <tspan fill='red'>d2-c3</tspan></text>
-  <svg x='4' y='2932' width='220' height='220' viewBox='0 0 340 340'>
+  <text x='338' y='2922' text-anchor='middle'>46. <tspan fill='red'>p12-n12-l10-j10</tspan></text>
+  <svg x='452' y='2688' width='220' height='220' viewBox='0 0 340 340'>
       <path d='M 10 10 L 10 330 M 30 10 L 30 330 M 50 10 L 50 330 M 70 10 L 70 330 M 90 10 L 90 330 M 110 10 L 110 330 M 130 10 L 130 330 M 150 10 L 150 330 M 170 10 L 170 330 M 190 10 L 190 330 M 210 10 L 210 330 M 230 10 L 230 330 M 250 10 L 250 330 M 270 10 L 270 330 M 290 10 L 290 330 M 310 10 L 310 330 M 330 10 L 330 330 M 10 10 L 330 10 M 10 30 L 330 30 M 10 50 L 330 50 M 10 70 L 330 70 M 10 90 L 330 90 M 10 110 L 330 110 M 10 130 L 330 130 M 10 150 L 330 150 M 10 170 L 330 170 M 10 190 L 330 190 M 10 210 L 330 210 M 10 230 L 330 230 M 10 250 L 330 250 M 10 270 L 330 270 M 10 290 L 330 290 M 10 310 L 330 310 M 10 330 L 330 330 '
             stroke='black' />
       <circle cx='40' cy='40' r='7' fill='turquoise' />
+      <circle cx='120' cy='80' r='7' fill='turquoise' />
       <circle cx='300' cy='240' r='7' fill='turquoise' />
       <circle cx='280' cy='260' r='7' fill='turquoise' />
       <circle cx='300' cy='260' r='7' fill='turquoise' />
       <circle cx='320' cy='260' r='7' fill='turquoise' />
       <circle cx='260' cy='280' r='7' fill='turquoise' />
-      <circle cx='280' cy='280' r='7' fill='turquoise' />
+      <circle cx='300' cy='280' r='7' fill='turquoise' />
+      <circle cx='320' cy='280' r='7' fill='turquoise' />
+      <circle cx='240' cy='300' r='7' fill='turquoise' />
+      <circle cx='260' cy='300' r='7' fill='turquoise' />
+      <circle cx='280' cy='300' r='7' fill='turquoise' />
+      <circle cx='300' cy='300' r='7' fill='turquoise' />
+      <circle cx='320' cy='300' r='7' fill='turquoise' />
+      <circle cx='240' cy='320' r='7' fill='turquoise' />
+      <circle cx='260' cy='320' r='7' fill='turquoise' />
+      <circle cx='280' cy='320' r='7' fill='turquoise' />
+      <circle cx='300' cy='320' r='7' fill='turquoise' />
+      <circle cx='320' cy='320' r='7' fill='turquoise' />
+      <circle cx='40' cy='60' r='7' fill='red' />
+      <circle cx='60' cy='80' r='7' fill='red' />
+      <circle cx='80' cy='100' r='7' fill='red' />
+      <circle cx='140' cy='100' r='7' fill='red' />
+      <circle cx='180' cy='100' r='7' fill='red' />
+      <circle cx='200' cy='100' r='7' fill='red' />
+      <circle cx='60' cy='120' r='7' fill='red' />
+      <circle cx='100' cy='120' r='7' fill='red' />
+      <circle cx='220' cy='140' r='7' fill='red' />
+      <circle cx='180' cy='160' r='7' fill='red' />
+      <circle cx='240' cy='180' r='7' fill='red' />
+      <circle cx='200' cy='200' r='7' fill='red' />
+      <circle cx='220' cy='200' r='7' fill='red' />
+      <circle cx='280' cy='200' r='7' fill='red' />
+      <circle cx='260' cy='220' r='7' fill='red' />
+      <circle cx='280' cy='220' r='7' fill='red' />
+      <circle cx='320' cy='220' r='7' fill='red' />
+      <circle cx='240' cy='240' r='7' fill='red' />
+      <circle cx='240' cy='280' r='7' fill='red' />
+      <polyline points='120,80 160,120 200,80 200,120 240,160 240,200 280,240 320,240 ' stroke='black' stroke-width='2' fill='none' marker-end='url(#arrowhead)' />
+  </svg>
+  <text x='562' y='2922' text-anchor='middle'>47. <tspan fill='blue'>f4-h6-j4-j6-l8-l10-n12-p12</tspan></text>
+  <svg x='676' y='2688' width='220' height='220' viewBox='0 0 340 340'>
+      <path d='M 10 10 L 10 330 M 30 10 L 30 330 M 50 10 L 50 330 M 70 10 L 70 330 M 90 10 L 90 330 M 110 10 L 110 330 M 130 10 L 130 330 M 150 10 L 150 330 M 170 10 L 170 330 M 190 10 L 190 330 M 210 10 L 210 330 M 230 10 L 230 330 M 250 10 L 250 330 M 270 10 L 270 330 M 290 10 L 290 330 M 310 10 L 310 330 M 330 10 L 330 330 M 10 10 L 330 10 M 10 30 L 330 30 M 10 50 L 330 50 M 10 70 L 330 70 M 10 90 L 330 90 M 10 110 L 330 110 M 10 130 L 330 130 M 10 150 L 330 150 M 10 170 L 330 170 M 10 190 L 330 190 M 10 210 L 330 210 M 10 230 L 330 230 M 10 250 L 330 250 M 10 270 L 330 270 M 10 290 L 330 290 M 10 310 L 330 310 M 10 330 L 330 330 '
+            stroke='black' />
+      <circle cx='40' cy='40' r='7' fill='turquoise' />
+      <circle cx='300' cy='240' r='7' fill='turquoise' />
+      <circle cx='320' cy='240' r='7' fill='turquoise' />
+      <circle cx='280' cy='260' r='7' fill='turquoise' />
+      <circle cx='300' cy='260' r='7' fill='turquoise' />
+      <circle cx='320' cy='260' r='7' fill='turquoise' />
+      <circle cx='260' cy='280' r='7' fill='turquoise' />
+      <circle cx='300' cy='280' r='7' fill='turquoise' />
+      <circle cx='320' cy='280' r='7' fill='turquoise' />
+      <circle cx='240' cy='300' r='7' fill='turquoise' />
+      <circle cx='260' cy='300' r='7' fill='turquoise' />
+      <circle cx='280' cy='300' r='7' fill='turquoise' />
+      <circle cx='300' cy='300' r='7' fill='turquoise' />
+      <circle cx='320' cy='300' r='7' fill='turquoise' />
+      <circle cx='240' cy='320' r='7' fill='turquoise' />
+      <circle cx='260' cy='320' r='7' fill='turquoise' />
+      <circle cx='280' cy='320' r='7' fill='turquoise' />
+      <circle cx='300' cy='320' r='7' fill='turquoise' />
+      <circle cx='320' cy='320' r='7' fill='turquoise' />
+      <circle cx='40' cy='60' r='7' fill='red' />
+      <circle cx='60' cy='80' r='7' fill='red' />
+      <circle cx='80' cy='100' r='7' fill='red' />
+      <circle cx='140' cy='100' r='7' fill='red' />
+      <circle cx='180' cy='100' r='7' fill='red' />
+      <circle cx='200' cy='100' r='7' fill='red' />
+      <circle cx='60' cy='120' r='7' fill='red' />
+      <circle cx='100' cy='120' r='7' fill='red' />
+      <circle cx='220' cy='140' r='7' fill='red' />
+      <circle cx='180' cy='160' r='7' fill='red' />
+      <circle cx='240' cy='180' r='7' fill='red' />
+      <circle cx='200' cy='200' r='7' fill='red' />
+      <circle cx='220' cy='200' r='7' fill='red' />
+      <circle cx='280' cy='200' r='7' fill='red' />
+      <circle cx='260' cy='220' r='7' fill='red' />
+      <circle cx='280' cy='220' r='7' fill='red' />
+      <circle cx='320' cy='220' r='7' fill='red' />
+      <circle cx='240' cy='240' r='7' fill='red' />
+      <circle cx='240' cy='280' r='7' fill='red' />
+      <polyline points='40,60 60,60 ' stroke='black' stroke-width='2' fill='none' marker-end='url(#arrowhead)' />
+  </svg>
+  <text x='786' y='2922' text-anchor='middle'>48. <tspan fill='red'>b3-c3</tspan></text>
+  <svg x='4' y='2932' width='220' height='220' viewBox='0 0 340 340'>
+      <path d='M 10 10 L 10 330 M 30 10 L 30 330 M 50 10 L 50 330 M 70 10 L 70 330 M 90 10 L 90 330 M 110 10 L 110 330 M 130 10 L 130 330 M 150 10 L 150 330 M 170 10 L 170 330 M 190 10 L 190 330 M 210 10 L 210 330 M 230 10 L 230 330 M 250 10 L 250 330 M 270 10 L 270 330 M 290 10 L 290 330 M 310 10 L 310 330 M 330 10 L 330 330 M 10 10 L 330 10 M 10 30 L 330 30 M 10 50 L 330 50 M 10 70 L 330 70 M 10 90 L 330 90 M 10 110 L 330 110 M 10 130 L 330 130 M 10 150 L 330 150 M 10 170 L 330 170 M 10 190 L 330 190 M 10 210 L 330 210 M 10 230 L 330 230 M 10 250 L 330 250 M 10 270 L 330 270 M 10 290 L 330 290 M 10 310 L 330 310 M 10 330 L 330 330 '
+            stroke='black' />
+      <circle cx='40' cy='40' r='7' fill='turquoise' />
+      <circle cx='300' cy='240' r='7' fill='turquoise' />
+      <circle cx='320' cy='240' r='7' fill='turquoise' />
+      <circle cx='280' cy='260' r='7' fill='turquoise' />
+      <circle cx='300' cy='260' r='7' fill='turquoise' />
+      <circle cx='320' cy='260' r='7' fill='turquoise' />
+      <circle cx='260' cy='280' r='7' fill='turquoise' />
       <circle cx='300' cy='280' r='7' fill='turquoise' />
       <circle cx='320' cy='280' r='7' fill='turquoise' />
       <circle cx='240' cy='300' r='7' fill='turquoise' />
@@ -2148,20 +2148,20 @@
       <circle cx='200' cy='100' r='7' fill='red' />
       <circle cx='60' cy='120' r='7' fill='red' />
       <circle cx='100' cy='120' r='7' fill='red' />
-      <circle cx='160' cy='120' r='7' fill='red' />
       <circle cx='220' cy='140' r='7' fill='red' />
       <circle cx='180' cy='160' r='7' fill='red' />
       <circle cx='240' cy='180' r='7' fill='red' />
+      <circle cx='200' cy='200' r='7' fill='red' />
       <circle cx='220' cy='200' r='7' fill='red' />
+      <circle cx='280' cy='200' r='7' fill='red' />
       <circle cx='260' cy='220' r='7' fill='red' />
       <circle cx='280' cy='220' r='7' fill='red' />
       <circle cx='320' cy='220' r='7' fill='red' />
       <circle cx='240' cy='240' r='7' fill='red' />
-      <circle cx='220' cy='280' r='7' fill='red' />
       <circle cx='240' cy='280' r='7' fill='red' />
-      <polyline points='40,40 80,80 80,120 120,120 160,80 200,120 240,160 240,200 280,240 320,240 ' stroke='black' stroke-width='2' fill='none' marker-end='url(#arrowhead)' />
+      <polyline points='40,40 80,80 80,120 120,120 160,80 200,120 240,160 240,200 280,240 280,280 ' stroke='black' stroke-width='2' fill='none' marker-end='url(#arrowhead)' />
   </svg>
-  <text x='114' y='3166' text-anchor='middle' textLength='218' lengthAdjust='spacingAndGlyphs'>49. <tspan fill='blue'>b2-d4-d6-f6-h4-j6-l8-l10-n12-p12</tspan></text>
+  <text x='114' y='3166' text-anchor='middle' textLength='218' lengthAdjust='spacingAndGlyphs'>49. <tspan fill='blue'>b2-d4-d6-f6-h4-j6-l8-l10-n12-n14</tspan></text>
   <svg x='228' y='2932' width='220' height='220' viewBox='0 0 340 340'>
       <path d='M 10 10 L 10 330 M 30 10 L 30 330 M 50 10 L 50 330 M 70 10 L 70 330 M 90 10 L 90 330 M 110 10 L 110 330 M 130 10 L 130 330 M 150 10 L 150 330 M 170 10 L 170 330 M 190 10 L 190 330 M 210 10 L 210 330 M 230 10 L 230 330 M 250 10 L 250 330 M 270 10 L 270 330 M 290 10 L 290 330 M 310 10 L 310 330 M 330 10 L 330 330 M 10 10 L 330 10 M 10 30 L 330 30 M 10 50 L 330 50 M 10 70 L 330 70 M 10 90 L 330 90 M 10 110 L 330 110 M 10 130 L 330 130 M 10 150 L 330 150 M 10 170 L 330 170 M 10 190 L 330 190 M 10 210 L 330 210 M 10 230 L 330 230 M 10 250 L 330 250 M 10 270 L 330 270 M 10 290 L 330 290 M 10 310 L 330 310 M 10 330 L 330 330 '
             stroke='black' />
@@ -2192,16 +2192,16 @@
       <circle cx='200' cy='100' r='7' fill='red' />
       <circle cx='60' cy='120' r='7' fill='red' />
       <circle cx='100' cy='120' r='7' fill='red' />
-      <circle cx='160' cy='120' r='7' fill='red' />
       <circle cx='220' cy='140' r='7' fill='red' />
       <circle cx='180' cy='160' r='7' fill='red' />
       <circle cx='240' cy='180' r='7' fill='red' />
+      <circle cx='200' cy='200' r='7' fill='red' />
       <circle cx='220' cy='200' r='7' fill='red' />
+      <circle cx='280' cy='200' r='7' fill='red' />
       <circle cx='260' cy='220' r='7' fill='red' />
       <circle cx='280' cy='220' r='7' fill='red' />
       <circle cx='320' cy='220' r='7' fill='red' />
       <circle cx='240' cy='240' r='7' fill='red' />
-      <circle cx='220' cy='280' r='7' fill='red' />
       <circle cx='240' cy='280' r='7' fill='red' />
   </svg>
   <text x='338' y='3166' text-anchor='middle'>50.</text>
