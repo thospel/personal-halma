@@ -3048,7 +3048,7 @@ class Reasons {
     inline PosSet const& blue() const { return blue_; }
     // Only valid without a spare move
     Enter const& enter() const { return enter_; }
-    bool spare_move() const { return spare_move_; }
+    inline bool spare_move() const { return spare_move_; }
 
     // A number for the blue army after a move of one soldier. A soldier that enters
     // the red base is only taken away, and then to is the same as from. If blue
@@ -3398,7 +3398,7 @@ class NextEntry {
     // Whether a blue soldier in outside can enter one of the holes
     bool can_enter(PosSet const& outside, PosSet const& holes, PosSet const& empty, Jumpees const& jumpees) const;
     // The spare moves of the blue army the current thread is working on
-    static SpareMoves& spare_moves();
+    static inline SpareMoves& spare_moves();
     void find_spare_moves(PosSet const& blue, SpareMoves& moves) const;
     // Which spare moves are worth trying
     struct UsefulSpare {
@@ -3415,7 +3415,7 @@ class NextEntry {
     // one returns true. from and to are the same if blue passes. Returns whether that
     // happened
     template<class Test>
-    bool any_spare_move(PosSet const& blue, PosSet const& empty, Jumpees const& jumpees, UsefulSpare const& useful, Test test) const;
+    inline bool any_spare_move(PosSet const& blue, PosSet const& empty, Jumpees const& jumpees, UsefulSpare const& useful, Test test) const;
 
     // Whether a blue soldier can enter after one red move, or after a red move, one
     // of the spare moves and another red move. Can also return true if that is not
