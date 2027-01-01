@@ -386,8 +386,6 @@ Statistics NAME(uint thid,
 #endif // BACKTRACK
 
 #if !BLUE_TO_MOVE
-            PosSet const red_may_land = red_landings(blue, red);
-
             // Only used if blue_look_ahead: The positions red may move to
             PosSet red_targets;
             NextEntry::Source source;
@@ -405,6 +403,7 @@ Statistics NAME(uint thid,
                 continue;
             }
 # endif // !BACKTRACK
+            PosSet const red_may_land = red_landings(blue, red);
 #endif // !BLUE_TO_MOVE
 
 #if BLUE_TO_MOVE
