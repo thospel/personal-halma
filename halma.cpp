@@ -3837,6 +3837,345 @@ PosSet NextEntry::red_targets(Source const& source) const {
 
 NextEntry next_entry;
 
+inline PosSet ParityDeadline::widen(PosSet const& set, Jumpees const& jumpees) const {
+    return jumpees.reachable(set | (everywhere_.jumps(set) & land_), land_);
+}
+
+inline PosSet ParityDeadline::closed(State const& state) const {
+    PosSet result;
+    for (uint p=0; p<4; ++p)
+        if (!(state.open & 1<<p)) result = result | others_[p];
+    return result;
+}
+
+ParityDeadline::ParityDeadline(): everywhere_{next_entry.board_} {}
+
+void ParityDeadline::start(Army const& blue_army, int available_moves, size_t nr_boards) {
+    active_ = false;
+    PosSet const blue{blue_army};
+    PosSet const& base = next_entry.red_base_;
+    PosSet const outside = blue - base;
+    if (static_cast<int>(2*outside.count()) != available_moves) return;
+    if (outside.count() < MIN_OUTSIDE) return;
+
+    uint parity = 0;
+    uint fewest = ARMY+1;
+    for (uint p=0; p<4; ++p) {
+        uint const nr = outside.with_parity(p).count();
+        if (nr && nr < fewest) {
+            fewest = nr;
+            parity = p;
+        }
+    }
+    if (fewest >= MAX_RED_MOVES) return;
+
+    enter_.set(blue);
+    // A soldier that can enter both ways belongs to neither group
+    if (!(enter_.slide & enter_.jump).empty()) return;
+    early_ = outside.with_parity(parity) | enter_.slide;
+    left_  = early_.count() + 1;
+    late_  = outside - early_;
+    if (left_ > MAX_RED_MOVES || late_.empty()) return;
+
+    PosSet const holes = base - blue;
+    land_        = next_entry.board_ - (blue & base) - late_;
+    early_holes_ = holes.with_parity(parity);
+    late_holes_  = holes - early_holes_;
+
+    Jumpees const jumpees{blue | base};
+    PosSet reach = jumpees.reachable(late_holes_, land_);
+    for (uint missing=0; missing < MIN_MISSING; ++missing) {
+        if (!(jumpees.jumps(reach) & late_).empty()) return;
+        reach = widen(reach, jumpees);
+    }
+
+    early_jump_    = early_ - enter_.slide;
+    slide_to_late_ = enter_.slide.count() == 1 &&
+        (enter_.slide & enter_.slide_to[parity]).empty();
+    tracked_ = early_holes_;
+    if (slide_to_late_)
+        for (uint p=0; p<4; ++p)
+            if (!enter_.slide_to[p].empty())
+                tracked_ = tracked_ | (next_entry.slides(enter_.slide) & late_holes_.with_parity(p));
+    late_parities_ = 0;
+    for (uint p=0; p<4; ++p) {
+        others_[p] = (late_holes_ - tracked_).with_parity(p);
+        if (!late_.with_parity(p).empty()) late_parities_ |= 1<<p;
+    }
+
+    red_moves_ = available_moves / 2;
+    // Each extra red move takes many more results per board
+    uint bits = 4*left_ - 7;
+    for (size_t n = nr_boards; n; n >>= 1) ++bits;
+    bits = min(bits, static_cast<uint>(CACHE_BITS));
+    shift_ = 64 - bits;
+    size_t const size = static_cast<size_t>(1) << bits;
+    if (results_.size() < size) {
+        // The results of other blue armies are not needed
+        results_.clear();
+        results_.resize(size);
+    }
+    ++army_;
+    active_ = true;
+}
+
+bool ParityDeadline::possible_before(Army const& red_army, bool mirrored) {
+    PosSet const red{red_army};
+    return possible(mirrored ? red.mirror() : red, 0);
+}
+
+bool ParityDeadline::possible_after(Army const& red_army, Coord from, Coord to, bool mirrored) {
+    PosSet const red = (PosSet{red_army} - PosSet{from}) | PosSet{to};
+    return possible(mirrored ? red.mirror() : red, 1);
+}
+
+bool ParityDeadline::possible(PosSet const& red, uint moved) {
+    PosSet const on_base = red & next_entry.red_base_;
+    int const spare = static_cast<int>(red_moves_ - moved) - static_cast<int>(on_base.count());
+    if (spare < 0) return false;
+
+    State state;
+    state.red  = (red - on_base) | (on_base & tracked_);
+    state.open = 0;
+    for (uint p=0; p<4; ++p)
+        if (!(late_holes_ - on_base).with_parity(p).empty()) state.open |= 1<<p;
+    state.left  = left_ - moved;
+    // No red move uses more than 2 spare moves
+    state.spare = min(spare, static_cast<int>(2*left_));
+    state.slide = !enter_.slide.empty();
+    nr_positions_ = 0;
+    return blue_possible(state);
+}
+
+bool ParityDeadline::blue_possible(State const& state) {
+    if (state.spare < 0) return false;
+    // The last move takes less time than finding its result
+    if (state.left <= 1) return red_possible(state);
+
+    uint32_t const key = state.open | state.left << 8 | state.slide << 16;
+    uint64_t const hash = (state.red.hash() ^ key) * UINT64_C(0x9e3779b97f4a7c15);
+    Result& result = results_[hash >> shift_];
+    auto const found = [&]() {
+        return result.army == army_ && result.key == key &&
+            std::memcmp(&result.red, &state.red, sizeof(state.red)) == 0;
+    };
+    if (found()) {
+        if (state.spare <= result.fails) return false;
+        if (state.spare >= result.works) return true;
+    }
+
+    bool const possible = red_possible(state);
+    // The place can have been used for another state
+    if (!found()) {
+        std::memcpy(&result.red, &state.red, sizeof(state.red));
+        result.key   = key;
+        result.army  = army_;
+        result.fails = -1;
+        result.works = std::numeric_limits<int8_t>::max();
+    }
+    if (possible) result.works = min(result.works, state.spare);
+    else          result.fails = max(result.fails, state.spare);
+    return possible;
+}
+
+bool ParityDeadline::red_possible(State const& state) {
+    if (++nr_positions_ > MAX_POSITIONS) return true;
+
+    PosSet const& base = next_entry.red_base_;
+    int const left = state.left;
+    // At the deadline all early soldiers have entered. An early soldier fills at most
+    // one early hole per move, and nobody else can fill them
+    int const red_early = red_on_early(state);
+    if (red_early > left) return false;
+
+    PosSet const red_outside = state.red - base;
+    PosSet const red_tracked = state.red & base;
+    PosSet const closed_holes = closed(state);
+    PosSet const jumpees_late = late_ | red_outside | base;
+    PosSet const free = land_ - state.red - closed_holes;
+    PosSet const late_open = late_holes_ - state.red - closed_holes;
+    PosSet early = state.slide ? early_ : early_jump_;
+    bool slide = state.slide;
+
+    Jumpees const jumpees{left ? jumpees_late | early : jumpees_late};
+    // On the first call red is to move. After that blue must enter a soldier first
+    if (left < static_cast<int>(left_)) {
+        if (!(jumpees.jumps(jumpees.reachable(late_open, free)) & late_).empty()) return true;
+        if (left == 0) return false;
+        // Jump if possible, and keep the slide for later
+        bool const jump = red_early < left - (slide && slide_to_late_) &&
+            !(jumpees.jumps(jumpees.reachable(early_holes_ - state.red, free)) & early_jump_).empty();
+        if (!jump) {
+            if (!slide || red_early >= left) return false;
+            PosSet sliders;
+            for (uint p=0; p<4; ++p)
+                sliders = sliders | (next_entry.slides((free & base).with_parity(p)) & enter_.slide_to[p]);
+            if (sliders.empty()) return false;
+            // Soldiers that slide are not told apart, so only a single one is known
+            // to be gone
+            if (slide_to_late_) {
+                slide = false;
+                early = early_jump_;
+            }
+        }
+    }
+
+    // Each early hole with a red soldier needs a move, and so does the first empty
+    // hole for a late soldier
+    bool const need_hole = !(state.open & late_parities_);
+    int const needed = red_early + need_hole;
+    if (needed > left) return false;
+    bool const only_needed = needed == left;
+
+    // Count the jumpees that are missing for a late soldier, while red soldiers block
+    // nothing. Red adds at most one per move
+    Jumpees const jumpees_last{left == 1 ? jumpees_late : jumpees_late | early};
+    array<PosSet, MAX_RED_MOVES+1> in, out;
+    int missing = 0;
+    in[0] = jumpees_last.reachable(late_holes_, land_);
+    while ((jumpees_last.jumps(in[missing]) & late_).empty() &&
+           (!missing || (everywhere_.jumps(in[missing-1]) & late_).empty())) {
+        if (missing >= left) return false;
+        in[missing+1] = widen(in[missing], jumpees_last);
+        ++missing;
+    }
+
+    // The positions where red may land
+    PosSet to = free;
+    out[0] = jumpees_last.reachable(late_, land_);
+    if (missing == left) {
+        // Each move must add one of the missing jumpees
+        for (int i=1; i<left; ++i) out[i] = widen(out[i-1], jumpees_last);
+        PosSet useful;
+        for (int i=0; i<left; ++i)
+            useful = useful | next_entry.connections(in[i], out[left-1-i]);
+        to = to & useful;
+        if (to.empty()) return false;
+    }
+    // Red must leave an early hole if all remaining moves are needed for that, or if
+    // that is the only way to let an early soldier enter with the next blue move while
+    // a late soldier cannot enter yet
+    bool const must_leave_early = (only_needed && !need_hole) || (missing >= 2 && red_early >= left-1);
+    Jumpees const jumpees_red{jumpees_late | early};
+    // The jumpees for the next blue move
+    Jumpees const& jumpees_next = left == 1 ? jumpees_last : jumpees_red;
+    // The landings in go that let a soldier of a group jump to one of its holes
+    //   jumpees: the jumpees without the red soldier that lands
+    //   land:    the free positions after red left
+    auto const keep_jump = [&](PosSet const& go, Jumpees const& jumpees, PosSet const& land,
+                               PosSet const& holes, PosSet const& group) {
+        PosSet const reach_in  = jumpees.reachable(holes, land);
+        PosSet const reach_out = jumpees.reachable(group, land);
+        PosSet const connect   = next_entry.connections(reach_in, reach_out);
+        if ((jumpees.jumps(reach_in) & group).empty()) return go & connect;
+        // Do not land on a position that all routes need, unless that soldier can be a
+        // jumpee for another route. A red soldier on a position of the red base that
+        // is not tracked is not recorded, so it blocks nothing
+        PosSet blocks;
+        PosSet const check = (go & reach_in & reach_out) - connect - (late_holes_ - tracked_);
+        check.any_of([&](Coord const pos) {
+            PosSet const cell{pos};
+            PosSet const reach = jumpees.reachable(holes - cell, land - cell);
+            if ((jumpees.jumps(reach) & group).empty()) blocks.set(pos);
+            return false;
+        });
+        return go - blocks;
+    };
+    // The landings in go that can still let blue enter a soldier with the next move
+    //   jumpees: the jumpees without the red soldier that lands
+    //   emptied: the positions that red leaves
+    auto const useful = [&](PosSet const& go, Jumpees const& jumpees, PosSet const& emptied) {
+        if (go.empty()) return go;
+        PosSet const land = free | emptied;
+        PosSet to_late;
+        // Red adds at most one jumpee before the next blue move
+        if (missing <= 1)
+            to_late = keep_jump(go, jumpees, land, late_open | (emptied & late_holes_), late_);
+        // Early holes with a red soldier
+        int const red_left = red_early - !(emptied & early_holes_).empty();
+        if (red_left >= left-1) return to_late;
+        if (slide) {
+            for (uint p=0; p<4; ++p)
+                if (!(next_entry.slides((land & base).with_parity(p)) & enter_.slide_to[p]).empty())
+                    return go;
+            if (slide_to_late_ && red_left == left-2) return to_late;
+        }
+        return to_late | keep_jump(go - to_late, jumpees, land,
+                                   early_holes_ - (state.red - emptied), early_jump_);
+    };
+
+    // Try all landings of a red soldier that uses up cost spare moves if it lands
+    // outside the red base, and one more on the base
+    auto const land = [&](PosSet const& red, PosSet const& targets, uint open, int cost) {
+        State next;
+        next.open  = open;
+        next.left  = left-1;
+        next.slide = slide;
+        next.spare = state.spare - cost - 1;
+        if (next.spare >= 0) {
+            next.red = red;
+            if (!(targets & (late_holes_ - tracked_)).empty() && blue_possible(next)) return true;
+            if ((targets & tracked_).any_of([&](Coord const pos) {
+                next.red = red | PosSet{pos};
+                return blue_possible(next);
+            })) return true;
+        }
+        next.spare = state.spare - cost;
+        if (next.spare < 0) return false;
+        return (targets - base).any_of([&](Coord const pos) {
+            next.red = red | PosSet{pos};
+            return blue_possible(next);
+        });
+    };
+    auto const targets = [&](PosSet const& from, Jumpees const& jumpees) {
+        return next_entry.slides(from) | jumpees.reachable(from, free);
+    };
+
+    // Red soldiers on tracked positions
+    if (red_tracked.any_of([&](Coord const pos) {
+        PosSet const from{pos};
+        bool const is_early = early_holes_.get(pos);
+        if (!is_early && must_leave_early) return false;
+        return land(state.red - from,
+                    useful(targets(from, jumpees_red) & to, jumpees_next,
+                           is_early ? from : from | others_[pos.parity()]),
+                    is_early ? state.open : state.open | 1U << pos.parity(), 0);
+    })) return true;
+    if (must_leave_early) return false;
+
+    // Red soldiers on other positions of the red base
+    for (uint p=0; p<4; ++p) {
+        if (state.open & 1<<p || others_[p].empty()) continue;
+        if (only_needed && !(late_parities_ & 1<<p)) continue;
+        if (land(state.red, useful(targets(others_[p], jumpees_red) & to, jumpees_next, others_[p]),
+                 state.open | 1<<p, 0))
+            return true;
+    }
+    if (only_needed) return false;
+    if (state.open &&
+        land(state.red, useful(targets(late_open, jumpees_red) & to, jumpees_next, PosSet{}),
+             state.open, 0))
+        return true;
+
+    if (state.spare <= 0) return false;
+    // Red passes
+    if (!missing || (missing < left && red_early < left-1)) {
+        State next = state;
+        next.left  = left-1;
+        next.slide = slide;
+        next.spare = state.spare-1;
+        if (blue_possible(next)) return true;
+    }
+    // Red soldiers outside the red base
+    return red_outside.any_of([&](Coord const pos) {
+        PosSet const from{pos};
+        PosSet const go = targets(from, jumpees_red) & to;
+        if (go.empty()) return false;
+        Jumpees const jumpees_rest{(left == 1 ? jumpees_late : jumpees_late | early) - from};
+        return land(state.red - from, useful(go, jumpees_rest, from), state.open, 1);
+    });
+}
+
 // The bridge consists of the empty squares outside both bases that chains of
 // jumps over the soldiers can reach from a blue base square as well as from a
 // red base square. There is no bridge as long as the chains from the blue base

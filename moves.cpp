@@ -74,6 +74,9 @@ Statistics NAME(uint thid,
 
     // For the blue army and for its mirror image
     JumpeeTest jumpee_test, jumpee_test_symmetric;
+# if !BACKTRACK
+    ParityDeadline parity_deadline;
+# endif // !BACKTRACK
     // The moves of one red soldier, only used if blue_look_ahead
     array<NextEntry::Moved, MAX_TARGETS> red_moved;
 #endif
@@ -232,6 +235,9 @@ Statistics NAME(uint thid,
             jumpee_test_symmetric.start(bZ_symmetric);
         }
         subset_from.compress();
+# if !BACKTRACK
+        parity_deadline.start(bZ, available_moves, subset_from.armies().size());
+# endif // !BACKTRACK
 #endif // BLUE_TO_MOVE
         auto const& red_armies = subset_from.armies();
         for (auto const red_value: red_armies) {
@@ -393,6 +399,12 @@ Statistics NAME(uint thid,
                     continue;
                 }
             }
+# if !BACKTRACK
+            if (parity_deadline.active_before() && !parity_deadline.possible_before(red, symmetry)) {
+                if (VERBOSE) logger << "  Prune other parities enter too late\n" << flush;
+                continue;
+            }
+# endif // !BACKTRACK
 #endif // !BLUE_TO_MOVE
 
             // Finally, finally we are going to do the actual moves
@@ -930,6 +942,13 @@ Statistics NAME(uint thid,
                     if (VERBOSE)
                         logger << "   Inserted Blue id " << list.blue_id << "\n" << image.str(soldier, val, BLUE) << flush;
 #else  // BLUE_TO_MOVE
+# if !BACKTRACK
+                    if (parity_deadline.active_after() &&
+                        !parity_deadline.possible_after(red, soldier, val, symmetry)) {
+                        if (VERBOSE) logger << "   Move " << soldier << " to " << val << "\n   Prune other parities enter too late\n" << flush;
+                        continue;
+                    }
+# endif // !BACKTRACK
                     armyE.store(val);
                     // logger << "   Final Set pos " << pos << armyE[pos] << "\n";
                     // logger << armyE << "----------------\n";

@@ -3207,6 +3207,7 @@ class ReasonCache {
 // If a test returns false the game cannot be won in time. If it returns true
 // nothing is known
 class NextEntry {
+    friend class ParityDeadline;
     // Number of moves to look ahead after the next one: DEPTH_RED if red makes the
     // next move, DEPTH_BLUE if blue does. After a blue move it does not pay to look
     // further than the next red move, because blue_to_move() looks further ahead
@@ -3499,6 +3500,133 @@ NextEntry::Moved NextEntry::prepare(Source const& source, Coord from, Coord to) 
 }
 
 extern NextEntry next_entry;
+
+// Prunes boards where blue soldiers of most parities enter the red base too late.
+//
+// Red is to move, and each of the remaining blue moves must bring a soldier from
+// outside the red base onto it. The soldiers outside are divided in two groups:
+//   early: the soldiers of the parity with the fewest soldiers outside, and all
+//          soldiers that must enter with a slide
+//   late:  all others. They enter with jumps, so they keep their parity
+// Each blue move enters a soldier, so at most early+1 red moves from here a late
+// soldier must have entered, and until then only early soldiers enter. The class
+// tries all red moves up to that deadline. If no late soldier can enter in time blue
+// cannot win
+//
+// A board that results from a red move is tested in the same way, with one red move
+// less until the deadline. So a board without a future is not stored
+//
+// Everything that is simplified makes it easier for blue:
+// - It is not recorded which early soldiers have entered. All of them stay jumpees
+//   until the last red move before the deadline, and they never block a landing
+// - All positions of the red base are jumpees
+// - Once a red soldier left a position of the red base that is not tracked, all such
+//   positions of that parity are empty and can still be left by a red soldier
+//
+// A red soldier on the red base needs a move to leave it. Spare red moves are the
+// moves that remain if each of these soldiers uses one
+class ParityDeadline {
+  public:
+    ParityDeadline();
+    // Prepare for boards with this blue army
+    //   nr_boards: number of boards with this blue army
+    void start(Army const& blue, int available_moves, size_t nr_boards);
+    // Whether boards with this blue army can be tested before the red move
+    inline bool active_before() const { return active_ && left_ < MAX_RED_MOVES; }
+    // Whether boards with this blue army can be tested after the red move
+    inline bool active_after() const { return active_; }
+    // Red is to move. Whether a late soldier can enter in time
+    //   mirrored: whether red must be mirrored to belong to the blue army
+    bool possible_before(Army const& red, bool mirrored);
+    // Whether a late soldier can enter in time after red moves a soldier
+    //   red:      the red army before the move
+    //   mirrored: whether red, from and to must be mirrored to belong to the blue army
+    bool possible_after(Army const& red, Coord from, Coord to, bool mirrored);
+
+  private:
+    // Most red moves until the deadline. The time grows quickly with this number. With
+    // exactly this many boards are only tested after the first of these moves, which
+    // leaves one move less to look ahead
+    static uint const MAX_RED_MOVES = 5;
+    // If fewer soldiers are outside the red base the tests cost more time than they
+    // save, because few sets follow and the red moves of a board take little time
+    static uint const MIN_OUTSIDE = 12;
+    // If late soldiers miss fewer jumpees the test seldom saves enough time
+    static uint const MIN_MISSING = 3;
+    // Give up, and keep the board, after this many positions
+    static uint const MAX_POSITIONS = 200000;
+    static uint const CACHE_BITS = 20;
+
+    struct State {
+        // Red soldiers outside the red base and on tracked positions
+        PosSet red;
+        // Bit p: there is an empty position of parity p that is not an early hole
+        uint8_t open;
+        // Red moves until the deadline
+        uint8_t left;
+        // Spare red moves
+        int8_t spare;
+        // Whether a slide of an early soldier is still to come
+        bool slide;
+    };
+    // More spare moves never hurt. So one result covers all numbers of spare moves
+    struct Result {
+        // Red soldiers of the state, without the alignment of a PosSet
+        array<char, sizeof(PosSet)> red;
+        // All other parts of the state except the spare moves
+        uint32_t key;
+        // Number of the blue army, 0 if this place is free
+        uint32_t army;
+        // Blue cannot enter a late soldier in time with at most this many spare moves
+        int8_t fails;
+        // Blue can do that with at least this many spare moves
+        int8_t works;
+    };
+
+    //   moved: red moves since the blue army was prepared, 0 or 1
+    bool possible(PosSet const& red, uint moved);
+    // Red has just moved. Whether blue can enter a late soldier in time
+    bool blue_possible(State const& state) HOT;
+    // Red is to move. Whether blue can enter a late soldier in time
+    bool red_possible(State const& state) HOT;
+    // Extend a set that is closed under jumps with everything one more jumpee can add
+    inline PosSet widen(PosSet const& set, Jumpees const& jumpees) const;
+    // Early holes with a red soldier. Each of them needs a red move before the deadline
+    inline uint red_on_early(State const& state) const {
+        return (state.red & early_holes_).count();
+    }
+    // The positions of the red base that are not tracked and have a red soldier,
+    // as far as known
+    inline PosSet closed(State const& state) const;
+
+    vector<Result> results_;
+    // Only the first 2**(64-shift_) places of results_ are used. That number depends
+    // on the number of boards, so that the results for few boards fit in the
+    // processor cache
+    uint shift_;
+    uint32_t army_ = 0;
+    bool active_ = false;
+    uint red_moves_;
+    uint left_;
+    uint nr_positions_;
+
+    // Jumpees on all positions
+    Jumpees everywhere_;
+    Enter enter_;
+    PosSet early_, early_jump_, late_;
+    // Positions without a blue soldier that is on the red base or late
+    PosSet land_;
+    // Positions of the red base without a blue soldier, for early and late soldiers
+    PosSet early_holes_, late_holes_;
+    // Holes where the presence of a red soldier is recorded exactly
+    PosSet tracked_;
+    // Holes per parity that are not tracked
+    array<PosSet, 4> others_;
+    // Bit p: there are late soldiers with parity p
+    uint late_parities_;
+    // Exactly one soldier slides, and the slide does not end in an early hole
+    bool slide_to_late_;
+};
 
 // Lets a standard container use memory that is counted in the memory statistics
 template<class T>
