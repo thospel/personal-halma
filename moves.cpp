@@ -156,69 +156,24 @@ Statistics NAME(uint thid,
             Ndistance_red |= b.Ndistance_base_red();
         }
         int const distance_red = __builtin_clz(Ndistance_red);
-#if BLUE_TO_MOVE
-        ParityCount const parity_blue_symmetric = {{
-            parity_blue[0],
-            parity_blue[2],
-            parity_blue[1],
-            parity_blue[3],
-        }};
-        EdgeSlides const edge_slides_from_symmetric = edge_slides_symmetric(edge_slides_from);
-#endif // BLUE_TO_MOVE
         int const slides = min_slides(parity_blue);
         // Not influenced by symmetry
         int const extra_moves_from = min_extra_moves(parity_blue, edge_slides_from, edge_count_from);
+#if !BLUE_TO_MOVE
         // All blue moves must now be from off base to on_base:
         bool const blue_base_only = available_moves <= off_base_from*2;
-#if !BLUE_TO_MOVE
         // Whether to look a few moves ahead after each red move. This is done if at
         // most one blue move does not have to be from off base to on_base. The
         // backtrack only does it if there is no such blue move, since otherwise the
         // look-ahead would take more time than it saves there
         bool const blue_look_ahead = available_moves <= off_base_from*2 + (BACKTRACK ? 0 : 2);
 #endif // !BLUE_TO_MOVE
-        // All blue moves must now be jumps from off base to on_base:
-        // (without a parity deficit slides are still possible if their parity
-        //  changes cancel out)
-        bool const blue_jump_only = blue_base_only && !slides && !tables.slides_can_cancel();
 
 #if BLUE_TO_MOVE
-        // Results of min_slides and min_extra_moves after a blue soldier moved
-        // to a position that is not on the red edge. They only depend on which
-        // soldier moves and on the parity of the position it moves to
-        struct AfterMove {
-            int slides;
-            int extra_moves;
-        };
-        using AfterMoves = array<array<AfterMove, 4>, MAX_ARMY>;
-        auto const after_moves = [](Army const& army, ParityCount const& parity_count, EdgeSlides edge_slides, int edge_count) {
-            AfterMoves result;
-            for (uint a=0; a<ARMY; ++a) {
-                Coord const soldier = army[a];
-                for (Parity parity=0; parity<4; ++parity) {
-                    ParityCount parity_c = parity_count;
-                    ++parity_c[soldier.parity()];
-                    --parity_c[parity];
-                    result[a][parity].slides = min_slides(parity_c);
-                    result[a][parity].extra_moves =
-                        min_extra_moves(parity_c, edge_slides - soldier.edge_slides(), edge_count - soldier.edge_red());
-                }
-            }
-            return result;
-        };
-        AfterMoves const after_moves_normal =
-            after_moves(bZ, parity_blue, edge_slides_from, edge_count_from);
-        AfterMoves const after_moves_symmetric =
-            after_moves(bZ_symmetric, parity_blue_symmetric, edge_slides_from_symmetric, edge_count_from);
-
-        uint32_t red_filled_from = 0;
-        if (available_moves <= off_base_from*2+3) {
-            for (uint i=0; i<ARMY; ++i) {
-                Coord const pos = tables.deep_red_base(i);
-                if (image_normal.get(pos) == BLUE)
-                    red_filled_from |= tables.red_bit(pos);
-            }
-        }
+        // The moves of the blue army and of its mirror image, each calculated when it
+        // is first needed
+        array<BlueMoves, 2> army_moves;
+        array<bool, 2> has_moves{{false, false}};
 #else // BLUE_TO_MOVE
         // Number of deep red positions that do not contain a blue soldier
         // If this is 0 no red soldier is stuck deep inside the red base
@@ -249,12 +204,6 @@ Statistics NAME(uint thid,
             if (VERBOSE) logger << " Sub Processing red " << red_id << "," << symmetry << "\n" << flush;
             Army const& blue = symmetry ? bZ_symmetric : bZ;
 #if BLUE_TO_MOVE
-            ParityCount const& parity_count_from =
-                symmetry ? parity_blue_symmetric : parity_blue;
-            EdgeSlides const edge_slides_army =
-                symmetry ? edge_slides_from_symmetric : edge_slides_from;
-            AfterMoves const& after_moves_army =
-                symmetry ? after_moves_symmetric : after_moves_normal;
             ArmyMapper const& mapper =
                 symmetry ? b_mapper.symmetric() : b_mapper.normal();
 #else  // BLUE_TO_MOVE
@@ -318,11 +267,14 @@ Statistics NAME(uint thid,
 
             array<Coord, MAX_TARGETS> reachable;
             bool const spare_look_ahead = !BACKTRACK && available_moves <= off_base_from*2+5;
-            PosSet blue_set, red_set;
-            if (spare_look_ahead) {
-                blue_set = PosSet{blue};
-                red_set  = PosSet{red};
+            BlueMoves& moves = army_moves[symmetry];
+            if (!has_moves[symmetry]) {
+                has_moves[symmetry] = true;
+                moves.start(blue, available_moves);
             }
+            PosSet const red_set{red};
+            MoveFinder const finder{moves.blue | red_set};
+            Lines const lines_red = red_set.lines();
             uint red_empty = 0;
             if (available_moves <= off_base_from*2+3) {
                 for (uint i=tables.nr_deep_red(); i<ARMY; ++i) {
@@ -406,22 +358,14 @@ Statistics NAME(uint thid,
             PosSet const red_may_land = red_landings(blue, red);
 #endif // !BLUE_TO_MOVE
 
-#if BLUE_TO_MOVE
-            // If every blue move must enter the red base only these soldiers have to
-            // be tried. All moves by other soldiers would be pruned on game length
-            PosSet movers;
-            if (blue_base_only)
-                movers = next_entry.entry_positions(PosSet{blue} | PosSet{red});
-#endif // BLUE_TO_MOVE
-
             // Finally, finally we are going to do the actual moves
             ArmyPos armyE, armyESymmetric;
             for (uint a=0; a<ARMY; ++a) {
 #if BLUE_TO_MOVE
-                if (blue_base_only && !movers.get(army[a])) {
-                    if (VERBOSE) logger << "   Prune all moves by " << army[a] << " (cannot enter red base)\n" << flush;
-                    continue;
-                }
+                auto const& allowed = moves.soldiers[a];
+                if ((allowed.jump | allowed.slide).empty()) continue;
+                PosSet const targets = finder.targets(army[a], allowed.jump, allowed.slide, a == 0);
+                if (targets.empty()) continue;
 #endif // BLUE_TO_MOVE
                 armyE.copy(army, a);
                 if (CHECK) armyE.check(__FILE__, __LINE__);
@@ -430,13 +374,8 @@ Statistics NAME(uint thid,
                 armyESymmetric.copy(army_symmetric, mapper.map(soldier));
                 if (CHECK) armyESymmetric.check(__FILE__, __LINE__);
 #if BLUE_TO_MOVE
-                auto off_base = off_base_from;
-                off_base += soldier.base_red();
-                ParityCount parity_count = parity_count_from;
-                ++parity_count[soldier.parity()];
-                auto edge_count = edge_count_from;
-                edge_count -= soldier.edge_red();
-                EdgeSlides const edge_slides_rest = edge_slides_army - soldier.edge_slides();
+                int const off_base   = off_base_from   + soldier.base_red();
+                int const edge_count = edge_count_from - soldier.edge_red();
 #else
 # if BACKTRACK
                 int backtrack_count = backtrack_count_from + backtrack[soldier];
@@ -456,107 +395,45 @@ Statistics NAME(uint thid,
 
 #if BLUE_TO_MOVE
                 // Lines with a jumpee, not counting the soldier that moves
-                Lines lines_rest = 0;
-                if (available_moves <= off_base_from*2+3) {
-                    for (auto const pos: red)
-                        lines_rest |= pos.lines();
-                    for (uint i=0; i<ARMY; ++i)
-                        if (i != a) lines_rest |= army[i].lines();
-                }
+                Lines const lines_rest = lines_red | moves.lines.without(soldier.lines());
+
+                int nr_reachable = 1;
+                targets.any_of([&](Coord const val) {
+                    reachable[nr_reachable++] = val;
+                    return false;
+                });
 #else  // BLUE_TO_MOVE
                 // Lines with a red soldier, not counting the soldier that moves
                 Lines const lines_rest = red_lines.without(soldier.lines());
-#endif // BLUE_TO_MOVE
 
                 // Jumps
                 int nr_reachable = 1;
-                if (BLUE_TO_MOVE && blue_jump_only && soldier.base_red()) {
-                    if (VERBOSE) {
-                        logger << "   Prune all blue jumps by " << soldier << " (jump but already on red base)\n";
-                        if (a==0 && pass) logger << "   Prune pass\n";
-                        logger.flush();
+                reachable[0] = soldier;
+                image.set(soldier, closed_loop ? EMPTY : COLORS);
+                for (int i=0; i < nr_reachable; ++i) {
+                    auto jumpees      = reachable[i].jumpees();
+                    auto jump_targets = reachable[i].jump_targets();
+                    for (uint r = 0; r < RULES; ++r, jumpees.next(), jump_targets.next()) {
+                        auto const jumpee = jumpees.current();
+                        auto const target = jump_targets.current();
+                        if (!image.jumpable(jumpee, target)) continue;
+                        image.set(target, COLORS);
+                        reachable[nr_reachable++] = target;
                     }
-                } else {
-                    reachable[0] = soldier;
-                    image.set(soldier, closed_loop ? EMPTY : COLORS);
-                    for (int i=0; i < nr_reachable; ++i) {
-                        auto jumpees      = reachable[i].jumpees();
-                        auto jump_targets = reachable[i].jump_targets();
-                        for (uint r = 0; r < RULES; ++r, jumpees.next(), jump_targets.next()) {
-                            auto const jumpee = jumpees.current();
-                            auto const target = jump_targets.current();
-                            if (!image.jumpable(jumpee, target)) continue;
-                            image.set(target, COLORS);
-                            reachable[nr_reachable++] = target;
-                        }
-                    }
-                    for (int i=1; i < nr_reachable; ++i)
-                        image.set(reachable[i], EMPTY);
-                    image.set(soldier, BLUE_TO_MOVE ? BLUE : RED);
-
-                    // Only allow jumps off base...
-                    if ((BLUE_TO_MOVE && blue_jump_only) ||
-                        (BLUE_TO_MOVE && prune_jump && !soldier.base_blue())) {
-                        // ... or jump onto target
-                        int i = 1;
-                        while (i < nr_reachable) {
-                            auto const val = reachable[i];
-                            // Maybe allow jumping to the red edge too ?
-                            // A chain of jumps back to its start leaves the
-                            // board unchanged. Only pass and closed_loop
-                            // decide whether that is allowed
-                            if (val.base_red() ||
-                                (val == soldier && !(BLUE_TO_MOVE && blue_jump_only))) ++i;
-                            else {
-                                reachable[i] = reachable[--nr_reachable];
-                                if (VERBOSE) {
-                                    logger << "   Move " << soldier << " to " << val << "\n";
-                                    logger << "   Prune blue jump target outside of red base\n";
-                                    logger.flush();
-                                }
-                            }
-                        }
-                    }
-                    if (a==0 && pass && !(BLUE_TO_MOVE && blue_jump_only))
-                        reachable[nr_reachable++] = soldier;
                 }
+                for (int i=1; i < nr_reachable; ++i)
+                    image.set(reachable[i], EMPTY);
+                image.set(soldier, RED);
+                if (a==0 && pass) reachable[nr_reachable++] = soldier;
 
                 // Slides
-                if (BLUE_TO_MOVE && blue_jump_only) {
-                    if (VERBOSE)
-                        logger << "   Prune all blue slides by" << soldier << " (jump_only)\n" << flush;
-                } else if (BLUE_TO_MOVE && prune_slide) {
-                    if (slides) {
-                        // Either slide off base...
-                        if (soldier.base_blue()) goto NORMAL_SLIDES;
-                        // ... or slide onto target
-                        auto slide_targets = soldier.slide_targets();
-                        for (uint r = 0; r < RULES; ++r, slide_targets.next()) {
-                            auto const target = slide_targets.current();
-                            if (!target.base_red()) {
-                                if (VERBOSE) {
-                                    logger << "   Move " << soldier << " to " << target << "\n";
-                                    logger << "   Prune blue slide target outside of red base\n" << flush;
-                                }
-                                continue;
-                            }
-                            reachable[nr_reachable] = target;
-                            nr_reachable += image.is_EMPTY(target);
-                        }
-                    } else if (VERBOSE) {
-                        logger << "   Prune all blue sides (target parity reached)\n" << flush;
-                    }
-                } else {
-                  NORMAL_SLIDES:
-                    auto slide_targets = soldier.slide_targets();
-                    for (uint r = 0; r < RULES; ++r, slide_targets.next()) {
-                        auto const target = slide_targets.current();
-                        reachable[nr_reachable] = target;
-                        nr_reachable += image.is_EMPTY(target);
-                    }
+                auto slide_targets = soldier.slide_targets();
+                for (uint r = 0; r < RULES; ++r, slide_targets.next()) {
+                    auto const target = slide_targets.current();
+                    reachable[nr_reachable] = target;
+                    nr_reachable += image.is_EMPTY(target);
                 }
 
-#if !BLUE_TO_MOVE
                 // Drop the moves that these cheap tests reject and prepare the others
                 int nr_useful = 1;
                 for (int i=1; i < nr_reachable; ++i) {
@@ -604,7 +481,7 @@ Statistics NAME(uint thid,
                     ++nr_useful;
                 }
                 nr_reachable = nr_useful;
-#endif // !BLUE_TO_MOVE
+#endif // BLUE_TO_MOVE
 
                 for (int i=1; i < nr_reachable; ++i) {
                     // army[a] = Coord{reachable[i]};
@@ -612,60 +489,35 @@ Statistics NAME(uint thid,
                     if (false)
                         logger << image.str(soldier, val, BLUE_TO_MOVE ? BLUE : RED) << flush;
 #if BLUE_TO_MOVE
-                    int edge_c;
+                    int const edge_c = edge_count + val.edge_red();
 #endif // BLUE_TO_MOVE
 
                     {
 #if BLUE_TO_MOVE
-                        Nbits Ndistance_r = Ndistance_red;
-                        auto off      = off_base;
-                        edge_c        = edge_count;
-
-                        if (val.base_red()) {
-                            --off;
-                            if (off == 0) {
-                                if (!BACKTRACK &&
-                                    boards_to.solve(red_id, Move{soldier, val}, red)) {
-                                    logger << "==================================\n";
-                                    logger << image.str(soldier, val, BLUE_TO_MOVE ? BLUE : RED) << "Solution!" << endl;
-                                }
-                                goto SOLUTION;
+                        int const off = off_base - val.base_red();
+                        if (off == 0) {
+                            if (!BACKTRACK &&
+                                boards_to.solve(red_id, Move{soldier, val}, red)) {
+                                logger << "==================================\n";
+                                logger << image.str(soldier, val, BLUE_TO_MOVE ? BLUE : RED) << "Solution!" << endl;
                             }
-                        } else {
-                            if (california_blue && soldier.base_red()) {
+                            goto SOLUTION;
+                        }
+                        if (allowed.far.get(val)) {
+                            calculate_distance_army();
+                            Nbits Ndistance_a = Ndistance_army;
+                            for (auto const r: red)
+                                Ndistance_a |= tables.Ndistance(val, r);
+                            int const distance_army = __builtin_clz(Ndistance_a);
+                            if (2*(distance_army / 2 + off) >= available_moves) {
                                 if (VERBOSE) {
                                     logger << "   Move " << soldier << " to " << val << "\n";
-                                    logger << "   Prune BLUE cannot leave RED base\n";
+                                    logger << "   Prune game length: too far from red base, da=" << distance_army << "\n";
                                     logger.flush();
                                 }
                                 continue;
                             }
-                            edge_c += val.edge_red();
-                            Ndistance_r |=  val.Ndistance_base_red();
                         }
-                        int const distance_red  = __builtin_clz(Ndistance_r);
-                        auto const& after_move = after_moves_army[a][val.parity()];
-                        int const slides = after_move.slides;
-                        int extra_moves  = after_move.extra_moves;
-                        if (val.edge_red()) {
-                            auto parity_c = parity_count;
-                            --parity_c[val.parity()];
-                            extra_moves = min_extra_moves(parity_c, edge_slides_rest + val.edge_slides(), edge_c);
-                        }
-                        // The distance between the armies is only needed if it
-                        // decides if this move is pruned
-                        Nbits Ndistance_a = tables.Ninfinity();
-                        if (2*(max(extra_moves, 0) + off) <  available_moves &&
-                            2*(distance_red        + off) >= available_moves) {
-                            calculate_distance_army();
-                            Ndistance_a = Ndistance_army;
-                            for (auto const r: red)
-                                Ndistance_a |= tables.Ndistance(val, r);
-                        }
-                        int const distance_army = __builtin_clz(Ndistance_a);
-                        int const pre_moves = min(distance_army / 2, distance_red);
-                        int blue_moves = max(pre_moves, extra_moves) + off;
-                        needed_moves = 2*blue_moves;
 #else // BLUE_TO_MOVE
 # if BACKTRACK
                         if (backtrack_count           - backtrack[val]           >= solution_moves &&
@@ -706,7 +558,6 @@ Statistics NAME(uint thid,
                         int pre_moves = min((distance_army + 1) / 2, distance_red);
                         int blue_moves = max(pre_moves, extra_moves_from) + off_base_from;
                         needed_moves = 2*blue_moves - 1;
-#endif // BLUE_TO_MOVE
                         if (needed_moves >= available_moves) {
                             if (VERBOSE) {
                                 logger << "   Move " << soldier << " to " << val << "\n";
@@ -715,6 +566,7 @@ Statistics NAME(uint thid,
                             }
                             continue;
                         }
+#endif // BLUE_TO_MOVE
 #if BACKTRACK
                         if (!(useful          && filter.find(hash_rest          + sum_hash(val))) &&
                             !(useful_mirrored && filter.find(hash_rest_mirrored + sum_hash(val.symmetric())))) {
@@ -730,7 +582,7 @@ Statistics NAME(uint thid,
                         // After this move blue has exactly one move that does not
                         // have to enter the red base
                         if (spare_look_ahead && available_moves == off*2+3 &&
-                            !next_entry.red_to_move_spare((blue_set - PosSet{soldier}) | PosSet{val}, red_set)) {
+                            !next_entry.red_to_move_spare((moves.blue - PosSet{soldier}) | PosSet{val}, red_set)) {
                             if (VERBOSE) {
                                 logger << "   Move " << soldier << " to " << val << "\n";
                                 logger << "   Prune no blue soldier can enter around the spare move\n";
@@ -741,21 +593,27 @@ Statistics NAME(uint thid,
                         if (available_moves <= off*2+1) {
                             // From here on every blue move must enter the red base
                             Lines const lines = lines_rest | val.lines();
-                            JumpeeCount jumpee_count;
-                            for (uint i=0; i<ARMY; ++i)
-                                if (i != a && !army[i].base_red())
-                                    jumpee_count.add(army[i].lines_needed() & ~lines);
-                            if (!val.base_red())
-                                jumpee_count.add(val.lines_needed() & ~lines);
-                            if (!jumpee_count.possible(off, 1)) {
-                                if (VERBOSE) {
-                                    logger << "   Move " << soldier << " to " << val << "\n";
-                                    logger << "   Prune not enough jumpees\n";
-                                    logger.flush();
+                            // Usually no soldier needs an extra jumpee
+                            Lines const needed =
+                                moves.needed.without(soldier.base_red() ? 0 : soldier.lines_needed()) |
+                                (val.base_red() ? 0 : val.lines_needed());
+                            if (needed & ~lines) {
+                                JumpeeCount jumpee_count;
+                                for (uint i=0; i<ARMY; ++i)
+                                    if (i != a && !army[i].base_red())
+                                        jumpee_count.add(army[i].lines_needed() & ~lines);
+                                if (!val.base_red())
+                                    jumpee_count.add(val.lines_needed() & ~lines);
+                                if (!jumpee_count.possible(off, 1)) {
+                                    if (VERBOSE) {
+                                        logger << "   Move " << soldier << " to " << val << "\n";
+                                        logger << "   Prune not enough jumpees\n";
+                                        logger.flush();
+                                    }
+                                    continue;
                                 }
-                                continue;
                             }
-                            if (!next_entry.red_to_move(blue, red, a, val)) {
+                            if (!next_entry.red_to_move((moves.blue - PosSet{soldier}) | PosSet{val}, red_set)) {
                                 if (VERBOSE) {
                                     logger << "   Move " << soldier << " to " << val << "\n";
                                     logger << "   Prune no blue soldier can enter in time\n";
@@ -789,7 +647,10 @@ Statistics NAME(uint thid,
                                 nr_reachable += 1-val.base_red();
                                 uint blues = nr_reachable;
 
-                                if (slides || tables.slides_can_cancel())
+                                ParityCount parity_count = moves.parity_count;
+                                ++parity_count[soldier.parity()];
+                                --parity_count[val.parity()];
+                                if (min_slides(parity_count) || tables.slides_can_cancel())
                                     // We could preprocess this quite a bit
                                     for (uint i = 0; i < nr_reachable; ++i) {
                                         Coord const pos = reachable[i];
@@ -863,30 +724,6 @@ Statistics NAME(uint thid,
                                 image.set(soldier, BLUE);
 
                               SLIDABLE:;
-                            }
-
-                            // Blue soldiers on the red base will not move
-                            // anymore. Make sure they don't cut off a position
-                            // that still has to be filled.
-                            // This also covers a deep position of some parity
-                            // that still has to be filled while blue holds every
-                            // shallow position of that parity from which a jump
-                            // can reach a deep position: jumps keep the parity
-                            // and deep positions can only be entered by jumps.
-                            // Counting the open positions per parity would
-                            // therefore not reject any other board
-                            Coord sval     = symmetry ? val.symmetric() : val;
-                            Coord ssoldier = symmetry ? soldier.symmetric() : soldier;
-                            uint32_t const red_filled =
-                                (red_filled_from & ~tables.red_bit(ssoldier)) |
-                                tables.red_bit(sval);
-                            if (tables.red_base_blocked(red_filled)) {
-                                if (VERBOSE) {
-                                    logger << "   Move " << soldier << " to " << val << "\n";
-                                    logger << "   Prune red base position is cut off\n";
-                                    logger.flush();
-                                }
-                                continue;
                             }
                         }
 #else  // BLUE_TO_MOVE
