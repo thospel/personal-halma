@@ -3817,6 +3817,15 @@ bool NextEntry::blue_to_move(Source const& source, Moved const& moved) const {
     return possible;
 }
 
+PosSet NextEntry::entry_positions(PosSet const& occupied) const {
+    // Search backwards from the holes. The soldier that moves counts as a jumpee
+    // here, which can only add positions. Its own position does not count as
+    // empty, but no soldier needs to return to the position it started from
+    PosSet const holes = red_base_ - occupied;
+    Jumpees const jumpees{occupied};
+    return slides(holes) | jumps(reachable(holes, jumpees, board_ - occupied), jumpees);
+}
+
 PosSet NextEntry::red_targets(Source const& source) const {
     PosSet targets = board_;
     if (!source.spare_move) {

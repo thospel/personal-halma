@@ -407,9 +407,23 @@ Statistics NAME(uint thid,
 # endif // !BACKTRACK
 #endif // !BLUE_TO_MOVE
 
+#if BLUE_TO_MOVE
+            // If every blue move must enter the red base only these soldiers have to
+            // be tried. All moves by other soldiers would be pruned on game length
+            PosSet movers;
+            if (blue_base_only)
+                movers = next_entry.entry_positions(PosSet{blue} | PosSet{red});
+#endif // BLUE_TO_MOVE
+
             // Finally, finally we are going to do the actual moves
             ArmyPos armyE, armyESymmetric;
             for (uint a=0; a<ARMY; ++a) {
+#if BLUE_TO_MOVE
+                if (blue_base_only && !movers.get(army[a])) {
+                    if (VERBOSE) logger << "   Prune all moves by " << army[a] << " (cannot enter red base)\n" << flush;
+                    continue;
+                }
+#endif // BLUE_TO_MOVE
                 armyE.copy(army, a);
                 if (CHECK) armyE.check(__FILE__, __LINE__);
                 // The piece that is going to move
