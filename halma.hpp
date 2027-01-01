@@ -3608,10 +3608,8 @@ class ParityDeadline {
     // Prepare for boards with this blue army
     //   nr_boards: number of boards with this blue army
     void start(Army const& blue, int available_moves, size_t nr_boards);
-    // Whether boards with this blue army can be tested before the red move
-    inline bool active_before() const { return active_ && left_ < MAX_RED_MOVES; }
-    // Whether boards with this blue army can be tested after the red move
-    inline bool active_after() const { return active_; }
+    // Whether boards with this blue army can be tested
+    inline bool active() const { return active_; }
     // Red is to move. Whether a late soldier can enter in time
     //   mirrored: whether red must be mirrored to belong to the blue army
     bool possible_before(Army const& red, bool mirrored);
@@ -3621,10 +3619,8 @@ class ParityDeadline {
     bool possible_after(Army const& red, Coord from, Coord to, bool mirrored);
 
   private:
-    // Most red moves until the deadline. The time grows quickly with this number. With
-    // exactly this many boards are only tested after the first of these moves, which
-    // leaves one move less to look ahead
-    static uint const MAX_RED_MOVES = 5;
+    // Most red moves until the deadline. The time grows quickly with this number
+    static uint const MAX_RED_MOVES = 4;
     // If fewer soldiers are outside the red base the tests cost more time than they
     // save, because few sets follow and the red moves of a board take little time
     static uint const MIN_OUTSIDE = 12;
