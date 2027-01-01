@@ -3263,6 +3263,10 @@ class NextEntry {
     // Red is to move. The game can only be won in time if red moves to one of
     // the returned positions (or passes if the result contains a red position)
     NOINLINE PosSet red_targets(Source const& source) const HOT;
+    // All positions from which a soldier can move onto an empty position of the red
+    // base. Can include positions from which that is not possible
+    //   occupied: the positions of all soldiers
+    NOINLINE PosSet entry_positions(PosSet const& occupied) const HOT;
     // Blue is to move after a red move
     NOINLINE bool blue_to_move(Source const& source, Moved const& moved) const HOT;
   private:
