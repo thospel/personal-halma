@@ -453,6 +453,10 @@ using ArmyId = uint32_t;
 ArmyId const SYMMETRIC = 1;
 extern uint64_t cut;
 extern uint64_t use_cut;
+// Smallest use_cut that is tested before the look-ahead: a quarter of the red
+// armies is discarded. If fewer are discarded, calculating the hash of each army
+// that the look-ahead would reject can take more time than is saved
+uint64_t const MIN_EARLY_CUT = static_cast<uint64_t>(1) << 62;
 
 class Tables;
 struct Move;
