@@ -3852,6 +3852,40 @@ PosSet MoveFinder::targets(Coord soldier, PosSet const& jump, PosSet const& slid
     return unchanged ? moves | (start & jump) : moves;
 }
 
+BoardTable<RedMoves> red_moves;
+
+void RedMoves::init() {
+    board_set.any_of([](Coord const soldier) {
+        RedMoves& moves = red_moves[soldier];
+        moves = RedMoves{};
+        board_set.any_of([&](Coord const val) {
+            // Red can move freely inside the blue base (progress0 is 0 there).
+            // Only pass and closed_loop decide whether a turn may leave the
+            // board unchanged
+            bool const no_progress = unidirectional_red &&
+                val.progress() >= soldier.progress() && val.progress0() != 0;
+            bool const leaves_base = california_red && soldier.base_blue() > val.base_blue();
+            if (val != soldier && (no_progress || leaves_base)) return false;
+            moves.jump.set(val);
+            auto slide_targets = soldier.slide_targets();
+            for (uint r = 0; r < RULES; ++r, slide_targets.next())
+                if (slide_targets.current() == val) moves.slide.set(val);
+            return false;
+        });
+        return false;
+    });
+}
+
+void BlueDistance::start(Army const& blue) {
+    for (uint y=0; y<Y; ++y)
+        for (uint x=0; x<X; ++x) {
+            Coord const pos{x, y};
+            Nbits Ndistance = tables.Ninfinity();
+            for (auto const b: blue) Ndistance |= tables.Ndistance(pos, b);
+            distances_[pos] = Ndistance;
+        }
+}
+
 void BlueMoves::start(Army const& army, int available_moves) {
     blue = PosSet{army};
     lines = needed = LineSum{};
@@ -6318,6 +6352,7 @@ void my_main(int UNUSED argc, char const* const* argv) {
     tables.init();
     init_red_landings();
     next_entry.init();
+    RedMoves::init();
 
     cout << "Time " << time_string() << "\n";
     cout << "Pid: " << PID << "\n";
