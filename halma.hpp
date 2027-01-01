@@ -285,15 +285,6 @@ inline EdgeSlides edge_slides_out(Parity parity) FUNCTIONAL;
 EdgeSlides edge_slides_out(Parity parity) {
     return static_cast<EdgeSlides>(1) << 8*(4+parity);
 }
-// Mirroring over the NW-SE diagonal exchanges parity 1 and parity 2
-inline EdgeSlides edge_slides_symmetric(EdgeSlides edge_slides) FUNCTIONAL;
-EdgeSlides edge_slides_symmetric(EdgeSlides edge_slides) {
-    return
-        (edge_slides & UINT64_C(0xff0000ffff0000ff)) |
-        (edge_slides & UINT64_C(0x0000ff000000ff00)) << 8 |
-        (edge_slides & UINT64_C(0x00ff000000ff0000)) >> 8;
-}
-
 // Lower bound on the number of blue moves that do not go from off base to on
 // the red base.
 // parity_count is the number of red base positions of each parity minus the
@@ -2973,6 +2964,46 @@ struct LineSum {
     inline Lines without(Lines lines) const { return twice | (once & ~lines); }
 };
 
+// All positions of the board and all positions of the red base
+extern PosSet board_set, red_base_set;
+
+// Finds the moves of the soldiers on one board
+class MoveFinder {
+  public:
+    explicit MoveFinder(PosSet const& occupied);
+    // The targets of a soldier. These include its own position if the soldier can
+    // make a turn that leaves the board unchanged
+    //   jump:  allowed targets of jumps
+    //   slide: allowed targets of slides, all next to the soldier
+    //   first: whether this is the first soldier of its army. Only that one passes,
+    //          since a pass is the same turn for every soldier
+    NOINLINE PosSet targets(Coord soldier, PosSet const& jump, PosSet const& slide, bool first) const HOT;
+  private:
+    PosSet empty_;
+    Jumpees jumpees_;
+};
+
+// The moves of one blue army as far as they do not depend on the red army
+struct BlueMoves {
+    struct Soldier {
+        // Targets that are not pruned. The red army can still block them
+        PosSet jump, slide;
+        // The targets that are so far from the red base that the distance to the
+        // nearest red soldier decides if the move is pruned on game length
+        PosSet far;
+    };
+
+    NOINLINE void start(Army const& army, int available_moves) HOT;
+
+    PosSet blue;
+    array<Soldier, MAX_ARMY> soldiers;
+    // The lines with a blue soldier, and the lines on which the blue soldiers
+    // outside the red base need a jumpee
+    LineSum lines, needed;
+    // How many soldiers of each parity are still missing on the red base
+    ParityCount parity_count;
+};
+
 // Tests if red can provide the jumpees in time (see JumpeeCount) for one blue army
 // and many red armies. Blue is to move and every remaining blue move must enter the
 // red base. The result only depends on which of the lines that the blue soldiers
@@ -3208,6 +3239,7 @@ class ReasonCache {
 // nothing is known
 class NextEntry {
     friend class ParityDeadline;
+    friend struct BlueMoves;
     // Number of moves to look ahead after the next one: DEPTH_RED if red makes the
     // next move, DEPTH_BLUE if blue does. After a blue move it does not pay to look
     // further than the next red move, because blue_to_move() looks further ahead
@@ -3224,8 +3256,8 @@ class NextEntry {
 
     // Must be called after setting up tables
     void init() COLD;
-    // Red is to move after blue soldier nr moved went to pos
-    NOINLINE bool red_to_move(Army const& blue, Army const& red, uint moved, Coord pos) const HOT;
+    // Red is to move. Every blue move must bring a soldier onto the red base
+    NOINLINE bool red_to_move(PosSet const& blue, PosSet const& red) const HOT;
     // Red is to move and blue has one spare move. A blue soldier must enter the red
     // base with one of the next two blue moves. Returns false if red cannot provide
     // the jumpees for that in time
@@ -3263,10 +3295,6 @@ class NextEntry {
     // Red is to move. The game can only be won in time if red moves to one of
     // the returned positions (or passes if the result contains a red position)
     NOINLINE PosSet red_targets(Source const& source) const HOT;
-    // All positions from which a soldier can move onto an empty position of the red
-    // base. Can include positions from which that is not possible
-    //   occupied: the positions of all soldiers
-    NOINLINE PosSet entry_positions(PosSet const& occupied) const HOT;
     // Blue is to move after a red move
     NOINLINE bool blue_to_move(Source const& source, Moved const& moved) const HOT;
   private:

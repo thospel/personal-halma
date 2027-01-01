@@ -3746,15 +3746,13 @@ bool NextEntry::red_to_move_spare(PosSet const& blue, PosSet const& red) const {
     return possible;
 }
 
-bool NextEntry::red_to_move(Army const& blue, Army const& red, uint moved, Coord pos) const {
-    PosSet const blue_set = (PosSet{blue} - PosSet{blue[moved]}) | PosSet{pos};
-    PosSet const red_set{red};
-    PosSet const occupied = blue_set | red_set;
-    PosSet const outside  = blue_set - red_base_;
+bool NextEntry::red_to_move(PosSet const& blue, PosSet const& red) const {
+    PosSet const occupied = blue | red;
+    PosSet const outside  = blue - red_base_;
     Work work{reason_cache()};
-    return red_possible(work, blue_set, red_set,
+    return red_possible(work, blue, red,
                         goal(outside, occupied.lines(), board_ - occupied),
-                        outside.count(), (red_set & red_base_).count(),
+                        outside.count(), (red & red_base_).count(),
                         DEPTH_RED);
 }
 
@@ -3817,15 +3815,6 @@ bool NextEntry::blue_to_move(Source const& source, Moved const& moved) const {
     return possible;
 }
 
-PosSet NextEntry::entry_positions(PosSet const& occupied) const {
-    // Search backwards from the holes. The soldier that moves counts as a jumpee
-    // here, which can only add positions. Its own position does not count as
-    // empty, but no soldier needs to return to the position it started from
-    PosSet const holes = red_base_ - occupied;
-    Jumpees const jumpees{occupied};
-    return slides(holes) | jumps(reachable(holes, jumpees, board_ - occupied), jumpees);
-}
-
 PosSet NextEntry::red_targets(Source const& source) const {
     PosSet targets = board_;
     if (!source.spare_move) {
@@ -3845,6 +3834,126 @@ PosSet NextEntry::red_targets(Source const& source) const {
 }
 
 NextEntry next_entry;
+
+MoveFinder::MoveFinder(PosSet const& occupied):
+    empty_{board_set - occupied}, jumpees_{occupied} {}
+
+PosSet MoveFinder::targets(Coord soldier, PosSet const& jump, PosSet const& slide, bool first) const {
+    PosSet const start{soldier};
+    // The position the soldier leaves does not have to count as empty:
+    //  - Jumps change x and y by 0 or 2. So the soldier is never next to that
+    //    position in a direction that would allow a jump over it
+    //  - Jumps that return to that position and go on reach nothing that the
+    //    jumps after the return do not reach by themselves
+    PosSet const reached = jumpees_.reachable(start, empty_);
+    PosSet const moves = ((reached - start) & jump) | (slide & empty_);
+    // The soldier can undo any jump by jumping back
+    bool const unchanged = pass ? first : closed_loop && !(reached ^ start).empty();
+    return unchanged ? moves | (start & jump) : moves;
+}
+
+void BlueMoves::start(Army const& army, int available_moves) {
+    blue = PosSet{army};
+    lines = needed = LineSum{};
+    parity_count = tables.parity_count();
+    int off_base = ARMY;
+    int edge_count = 0;
+    EdgeSlides edge_slides = 0;
+    Nbits Ndistance_red = tables.Ninfinity();
+    for (auto const b: army) {
+        lines.add(b.lines());
+        if (!b.base_red()) needed.add(b.lines_needed());
+        --parity_count[b.parity()];
+        off_base    -= b.base_red();
+        edge_count  += b.edge_red();
+        edge_slides += b.edge_slides();
+        Ndistance_red |= b.Ndistance_base_red();
+    }
+    int const slides = min_slides(parity_count);
+    // All blue moves must be from outside the red base onto it
+    bool const base_only = available_moves <= off_base*2;
+    // All these moves must be jumps. Without a parity deficit slides are still
+    // possible if their parity changes cancel out
+    bool const jump_only = base_only && !slides && !tables.slides_can_cancel();
+    uint32_t red_filled = 0;
+    (blue & red_base_set).any_of([&](Coord const pos) {
+        red_filled |= tables.red_bit(pos);
+        return false;
+    });
+
+    for (uint a=0; a<ARMY; ++a) {
+        Coord const soldier = army[a];
+        // The rest of the army
+        ParityCount parity_rest = parity_count;
+        ++parity_rest[soldier.parity()];
+        EdgeSlides const edge_slides_rest = edge_slides - soldier.edge_slides();
+        int const edge_count_rest = edge_count - soldier.edge_red();
+        // Results of min_extra_moves for each parity of a target that is not on
+        // the red edge
+        array<int, 4> extra_moves_parity;
+        for (Parity parity=0; parity<4; ++parity) {
+            ParityCount parity_c = parity_rest;
+            --parity_c[parity];
+            extra_moves_parity[parity] = min_extra_moves(parity_c, edge_slides_rest, edge_count_rest);
+        }
+
+        Soldier result;
+        PosSet allowed;
+        PosSet const start{soldier};
+        ((base_only ? red_base_set : board_set) - (blue - start)).any_of([&](Coord const val) {
+            int const off = off_base + soldier.base_red() - val.base_red();
+            // The last soldier enters
+            if (off == 0) {
+                allowed.set(val);
+                return false;
+            }
+            if (california_blue && soldier.base_red() && !val.base_red()) return false;
+
+            int extra_moves = extra_moves_parity[val.parity()];
+            if (val.edge_red()) {
+                ParityCount parity_c = parity_rest;
+                --parity_c[val.parity()];
+                extra_moves = min_extra_moves(parity_c, edge_slides_rest + val.edge_slides(), edge_count_rest + 1);
+            }
+            if (2*(max(extra_moves, 0) + off) >= available_moves) return false;
+
+            // If from here on every blue move must enter the red base, blue
+            // soldiers on that base will not move anymore. Make sure they don't
+            // cut off a position that still has to be filled.
+            // This also covers a deep position of some parity
+            // that still has to be filled while blue holds every
+            // shallow position of that parity from which a jump
+            // can reach a deep position: jumps keep the parity
+            // and deep positions can only be entered by jumps.
+            // Counting the open positions per parity would
+            // therefore not reject any other board
+            if (available_moves <= off*2+1 &&
+                tables.red_base_blocked((red_filled & ~tables.red_bit(soldier)) | tables.red_bit(val)))
+                return false;
+
+            allowed.set(val);
+            int const distance_red = __builtin_clz(Ndistance_red | val.Ndistance_base_red());
+            if (2*(distance_red + off) >= available_moves) result.far.set(val);
+            return false;
+        });
+
+        PosSet const onto_base = allowed & red_base_set;
+        if (jump_only) {
+            if (!soldier.base_red()) result.jump = onto_base;
+        } else {
+            // Only allow jumps off base or onto the red base. An unchanged board
+            // is not a jump, only pass and closed_loop decide about that
+            result.jump = prune_jump && !soldier.base_blue() ?
+                onto_base | (allowed & start) : allowed;
+            // With prune_slide only allow slides off base or onto the red base,
+            // and none at all if the target parity is reached
+            if (!prune_slide || (slides && soldier.base_blue())) result.slide = allowed;
+            else if (slides) result.slide = onto_base;
+            result.slide = result.slide & next_entry.slides(start);
+        }
+        soldiers[a] = result;
+    }
+}
 
 inline PosSet ParityDeadline::widen(PosSet const& set, Jumpees const& jumpees) const {
     return jumpees.reachable(set | (everywhere_.jumps(set) & land_), land_);
