@@ -3029,6 +3029,26 @@ class BlueDistance {
     BoardTable<Nbits> distances_;
 };
 
+// Remembers the ids of red armies that one thread stored in an ArmySet. Moves on
+// different boards often lead to the same red army, and a lookup here needs no lock
+class RecentArmies {
+  public:
+    struct Entry {
+        PosSet army;
+        // 0 if the entry is not used
+        ArmyId id = 0;
+        // Result of cmp() for the army and its mirror image
+        int symmetry;
+    };
+    inline RecentArmies(): entries_(SIZE) {}
+    // The only entry that can contain the army. Can contain another army
+    inline Entry& entry(PosSet const& army) { return entries_[army.hash() % SIZE]; }
+  private:
+    // 1 MB per thread
+    static size_t const SIZE = 1 << 14;
+    vector<Entry> entries_;
+};
+
 // Tests if red can provide the jumpees in time (see JumpeeCount) for one blue army
 // and many red armies. Blue is to move and every remaining blue move must enter the
 // red base. The result only depends on which of the lines that the blue soldiers

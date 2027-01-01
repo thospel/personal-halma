@@ -77,6 +77,7 @@ Statistics NAME(uint thid,
 # if !BACKTRACK
     ParityDeadline parity_deadline;
 # endif // !BACKTRACK
+    RecentArmies recent_armies;
     // The moves of one red soldier, only used if blue_look_ahead
     array<NextEntry::Moved, MAX_TARGETS> red_moved;
 #endif
@@ -757,33 +758,42 @@ Statistics NAME(uint thid,
                         continue;
                     }
 # endif // !BACKTRACK
-                    armyE.store(val);
-                    // logger << "   Final Set pos " << pos << armyE[pos] << "\n";
-                    // logger << armyE << "----------------\n";
-                    // logger.flush();
-                    if (CHECK) armyE.check(__FILE__, __LINE__);
-                    armyESymmetric.store(val.symmetric());
-                    if (CHECK) armyESymmetric.check(__FILE__, __LINE__);
-                    int result_symmetry = cmp(armyE, armyESymmetric);
-                    ArmyPos const& armyE1 = result_symmetry >= 0 ? armyE : armyESymmetric;
-                    auto hash = armyE1.hash();
-                    if (hash < use_cut) {
-                        if (VERBOSE) {
-                            logger << "   Move " << soldier << " to " << val << "\n";
-                            logger << "   Cut " << hex << hash << dec << "\n";
-                            logger.flush();
+                    PosSet const moved = (red_set - PosSet{soldier}) | PosSet{val};
+                    RecentArmies::Entry& recent = recent_armies.entry(moved);
+                    if (recent.id && (recent.army ^ moved).empty())
+                        stats.armyset_cache_hit();
+                    else {
+                        armyE.store(val);
+                        // logger << "   Final Set pos " << pos << armyE[pos] << "\n";
+                        // logger << armyE << "----------------\n";
+                        // logger.flush();
+                        if (CHECK) armyE.check(__FILE__, __LINE__);
+                        armyESymmetric.store(val.symmetric());
+                        if (CHECK) armyESymmetric.check(__FILE__, __LINE__);
+                        int const result_symmetry = cmp(armyE, armyESymmetric);
+                        ArmyPos const& armyE1 = result_symmetry >= 0 ? armyE : armyESymmetric;
+                        auto hash = armyE1.hash();
+                        if (hash < use_cut) {
+                            if (VERBOSE) {
+                                logger << "   Move " << soldier << " to " << val << "\n";
+                                logger << "   Cut " << hex << hash << dec << "\n";
+                                logger.flush();
+                            }
+                            continue;
                         }
-                        continue;
+                        auto moved_id = moved_armies.insert(armyE1, hash, stats);
+                        if (CHECK && UNLIKELY(moved_id == 0))
+                            throw_logic("Army Insert returns 0", __FILE__, __LINE__);
+                        recent.army     = moved;
+                        recent.id       = moved_id;
+                        recent.symmetry = result_symmetry;
                     }
-                    auto moved_id = moved_armies.insert(armyE1, hash, stats);
-                    if (CHECK && UNLIKELY(moved_id == 0))
-                        throw_logic("Army Insert returns 0", __FILE__, __LINE__);
                     // The opponent is blue and after this it is blue's move
-                    result_symmetry *= blue_symmetry;
-                    subset_to.insert(moved_id, result_symmetry);
+                    int const result_symmetry = recent.symmetry * blue_symmetry;
+                    subset_to.insert(recent.id, result_symmetry);
                     if (VERBOSE) {
                         // logger << "   symmetry=" << result_symmetry << "\n   armyE:\n" << armyE << "   armyESymmetric:\n" << armyESymmetric;
-                        logger << "   Inserted Red id " << moved_id << "\n" << image.str(soldier, val, RED) << flush;
+                        logger << "   Inserted Red id " << recent.id << "\n" << image.str(soldier, val, RED) << flush;
                     }
 #endif // BLUE_TO_MOVE
                 }
