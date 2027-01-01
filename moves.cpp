@@ -70,7 +70,7 @@ Statistics NAME(uint thid,
         balance_mask = ~balance_mask;
     } else
         balance_mask = 0;
-    ParityCount balance_count_from, balance_count;
+    ParityCount balance_count;
 
     // For the blue army and for its mirror image
     JumpeeTest jumpee_test, jumpee_test_symmetric;
@@ -194,6 +194,21 @@ Statistics NAME(uint thid,
         parity_deadline.start(bZ, available_moves, subset_from.armies().size());
 # endif // !BACKTRACK
 #endif // BLUE_TO_MOVE
+        // For the blue army and for its mirror image, each calculated when it is first
+        // needed
+        array<BlueDistance, 2> blue_distances;
+        array<bool, 2> has_blue_distance{{false, false}};
+#if !BLUE_TO_MOVE
+        // Whether the game length is no reason to prune after a red move to a position
+        // at this distance from the nearest blue soldier
+        auto const in_time = [&](Nbits Ndistance) {
+            int const pre_moves = min((static_cast<int>(__builtin_clz(Ndistance)) + 1) / 2, distance_red);
+            return 2*(max(pre_moves, extra_moves_from) + off_base_from) - 1 < available_moves;
+        };
+        // All positions that are close enough for that
+        array<PosSet, 2> near_blue;
+#endif // !BLUE_TO_MOVE
+
         auto const& red_armies = subset_from.armies();
         for (auto const red_value: red_armies) {
 #if !BLUE_TO_MOVE
@@ -231,12 +246,18 @@ Statistics NAME(uint thid,
             auto const calculate_distance_army = [&]() {
                 if (has_distance_army) return;
                 has_distance_army = true;
-                // Include the blue soldiers on the red base. By jumping over them
-                // red can get more than 1 closer to the other blue soldiers in one
-                // move
-                for (auto const b: blue)
-                    for (auto const r: red)
-                        Ndistance_army |= tables.Ndistance(b, r);
+                BlueDistance& blue_distance = blue_distances[symmetry];
+                if (!has_blue_distance[symmetry]) {
+                    has_blue_distance[symmetry] = true;
+                    blue_distance.start(blue);
+#if !BLUE_TO_MOVE
+                    board_set.any_of([&](Coord const pos) {
+                        if (in_time(blue_distance[pos])) near_blue[symmetry].set(pos);
+                        return false;
+                    });
+#endif // !BLUE_TO_MOVE
+                }
+                for (auto const r: red) Ndistance_army |= blue_distance[r];
             };
             if (2*(distance_red + off_base_from) - BLUE_TO_MOVE > available_moves)
                 calculate_distance_army();
@@ -298,9 +319,9 @@ Statistics NAME(uint thid,
 #endif // BACKTRACK
 
             if (BALANCE && balance_mask) {
-                std::memset(&balance_count_from[0], 0, sizeof(balance_count_from));
+                std::memset(&balance_count[0], 0, sizeof(balance_count));
                 for (auto const pos: red)
-                    ++balance_count_from[pos.parity()];
+                    ++balance_count[pos.parity()];
             }
 
             array<Coord, MAX_TARGETS> reachable;
@@ -355,7 +376,36 @@ Statistics NAME(uint thid,
                 continue;
             }
 # endif // !BACKTRACK
-            PosSet const red_may_land = red_landings(blue, red);
+
+            PosSet const red_set{red};
+            MoveFinder const finder{PosSet{blue} | red_set};
+            // The targets that are not pruned. A soldier that stays on its position
+            // does not land there
+            PosSet red_allowed = red_landings(blue, red) | red_set;
+            if (blue_look_ahead) red_allowed = red_allowed & red_targets;
+            // The soldier that moves is not taken away from the distance between the
+            // armies. So this misses moves that increase the distance, but these are
+            // rare and will be discovered in the late prune
+            if (has_distance_army && !in_time(Ndistance_army))
+                red_allowed = red_allowed & near_blue[symmetry];
+            // The same for a soldier of each parity
+            array<PosSet, 4> red_allowed_parity;
+            red_allowed_parity.fill(red_allowed);
+            if (BALANCE && balance_mask)
+                for (Parity from=0; from<4; ++from) {
+                    if (balance_count[from] == 0) continue;
+                    red_allowed_parity[from] = PosSet{};
+                    for (Parity to=0; to<4; ++to) {
+                        auto balance_c = balance_count;
+                        --balance_c[from];
+                        ++balance_c[to];
+                        BalanceMask balance_bits = 0;
+                        for (auto b: balance_c)
+                            balance_bits |= static_cast<BalanceMask>(1) << b;
+                        if (!(balance_bits & balance_mask))
+                            red_allowed_parity[from] = red_allowed_parity[from] | red_allowed.with_parity(to);
+                    }
+                }
 #endif // !BLUE_TO_MOVE
 
             // Finally, finally we are going to do the actual moves
@@ -365,8 +415,15 @@ Statistics NAME(uint thid,
                 auto const& allowed = moves.soldiers[a];
                 if ((allowed.jump | allowed.slide).empty()) continue;
                 PosSet const targets = finder.targets(army[a], allowed.jump, allowed.slide, a == 0);
-                if (targets.empty()) continue;
+#else  // BLUE_TO_MOVE
+                PosSet const& allowed = red_allowed_parity[army[a].parity()];
+                RedMoves const& moves = red_moves[army[a]];
+                PosSet const jump = allowed & moves.jump;
+                // Every slide target is also in jump
+                if (jump.empty()) continue;
+                PosSet const targets = finder.targets(army[a], jump, allowed & moves.slide, a == 0);
 #endif // BLUE_TO_MOVE
+                if (targets.empty()) continue;
                 armyE.copy(army, a);
                 if (CHECK) armyE.check(__FILE__, __LINE__);
                 // The piece that is going to move
@@ -381,11 +438,6 @@ Statistics NAME(uint thid,
                 int backtrack_count = backtrack_count_from + backtrack[soldier];
                 int backtrack_count_symmetric = backtrack_count_symmetric_from + backtrack_symmetric[soldier];
 # endif // BACKTRACK
-
-                if (BALANCE && balance_mask) {
-                    balance_count = balance_count_from;
-                    --balance_count[soldier.parity()];
-                }
 #endif // BLUE_TO_MOVE
 
 #if BACKTRACK
@@ -396,94 +448,22 @@ Statistics NAME(uint thid,
 #if BLUE_TO_MOVE
                 // Lines with a jumpee, not counting the soldier that moves
                 Lines const lines_rest = lines_red | moves.lines.without(soldier.lines());
-
-                int nr_reachable = 1;
-                targets.any_of([&](Coord const val) {
-                    reachable[nr_reachable++] = val;
-                    return false;
-                });
 #else  // BLUE_TO_MOVE
                 // Lines with a red soldier, not counting the soldier that moves
                 Lines const lines_rest = red_lines.without(soldier.lines());
-
-                // Jumps
-                int nr_reachable = 1;
-                reachable[0] = soldier;
-                image.set(soldier, closed_loop ? EMPTY : COLORS);
-                for (int i=0; i < nr_reachable; ++i) {
-                    auto jumpees      = reachable[i].jumpees();
-                    auto jump_targets = reachable[i].jump_targets();
-                    for (uint r = 0; r < RULES; ++r, jumpees.next(), jump_targets.next()) {
-                        auto const jumpee = jumpees.current();
-                        auto const target = jump_targets.current();
-                        if (!image.jumpable(jumpee, target)) continue;
-                        image.set(target, COLORS);
-                        reachable[nr_reachable++] = target;
-                    }
-                }
-                for (int i=1; i < nr_reachable; ++i)
-                    image.set(reachable[i], EMPTY);
-                image.set(soldier, RED);
-                if (a==0 && pass) reachable[nr_reachable++] = soldier;
-
-                // Slides
-                auto slide_targets = soldier.slide_targets();
-                for (uint r = 0; r < RULES; ++r, slide_targets.next()) {
-                    auto const target = slide_targets.current();
-                    reachable[nr_reachable] = target;
-                    nr_reachable += image.is_EMPTY(target);
-                }
-
-                // Drop the moves that these cheap tests reject and prepare the others
-                int nr_useful = 1;
-                for (int i=1; i < nr_reachable; ++i) {
-                    auto const val = reachable[i];
-                    // Red can move freely inside the blue base (progress0 is 0 there).
-                    // Only pass and closed_loop decide whether a turn may leave the
-                    // board unchanged
-                    if (unidirectional_red && val.progress() >= soldier.progress() &&
-                        val.progress0() != 0 && val != soldier) {
-                        if (VERBOSE) {
-                            logger << "   Move " << soldier << " to " << val << "\n";
-                            logger << "   Prune RED makes no progress\n";
-                            logger.flush();
-                        }
-                        continue;
-                    }
-                    // A pass (val == soldier) is not a move
-                    if (!red_may_land.get(val) && val != soldier) {
-                        if (VERBOSE) {
-                            logger << "   Move " << soldier << " to " << val << "\n";
-                            logger << "   Prune RED lands outside corridor or bridge\n";
-                            logger.flush();
-                        }
-                        continue;
-                    }
-                    if (california_red && soldier.base_blue() > val.base_blue()) {
-                        if (VERBOSE) {
-                            logger << "   Move " << soldier << " to " << val << "\n";
-                            logger << "   Prune RED cannot leave BLUE base\n";
-                            logger.flush();
-                        }
-                        continue;
-                    }
-                    if (blue_look_ahead && !red_targets.get(val)) {
-                        if (VERBOSE) {
-                            logger << "   Move " << soldier << " to " << val << "\n";
-                            logger << "   Prune red move does not help blue in time\n";
-                            logger.flush();
-                        }
-                        continue;
-                    }
-                    reachable[nr_useful] = val;
-                    if (blue_look_ahead)
-                        red_moved[nr_useful] = next_entry.prepare(source, soldier, val);
-                    ++nr_useful;
-                }
-                nr_reachable = nr_useful;
 #endif // BLUE_TO_MOVE
 
-                for (int i=1; i < nr_reachable; ++i) {
+                int nr_reachable = 0;
+                targets.any_of([&](Coord const val) {
+#if !BLUE_TO_MOVE
+                    if (blue_look_ahead)
+                        red_moved[nr_reachable] = next_entry.prepare(source, soldier, val);
+#endif // !BLUE_TO_MOVE
+                    reachable[nr_reachable++] = val;
+                    return false;
+                });
+
+                for (int i=0; i < nr_reachable; ++i) {
                     // army[a] = Coord{reachable[i]};
                     auto const val = reachable[i];
                     if (false)
@@ -530,42 +510,6 @@ Statistics NAME(uint thid,
                             continue;
                         }
 # endif // BACKTRACK
-
-                        if (BALANCE && balance_mask) {
-                            auto balance_c = balance_count;
-                            ++balance_c[val.parity()];
-                            BalanceMask balance_bits = 0;
-                            for (auto b: balance_c)
-                                balance_bits |= static_cast<BalanceMask>(1) << b;
-                            if (balance_bits & balance_mask) {
-                                if (VERBOSE) {
-                                    logger << "   Move " << soldier << " to " << val << "\n";
-                                    logger << "   Prune unbalanced: " << balance_min << " <= " << balance_c << " <= " << balance_max << "\n";
-                                    logger.flush();
-                                }
-                                continue;
-                            }
-                        }
-
-                        // We won't notice an increase in army distance, but
-                        // these are rare and will be discovered in the late
-                        // prune
-                        Nbits Ndistance_a = Ndistance_army;
-                        if (has_distance_army)
-                            for (auto const b: blue)
-                                Ndistance_a |= tables.Ndistance(val, b);
-                        int distance_army = __builtin_clz(Ndistance_a);
-                        int pre_moves = min((distance_army + 1) / 2, distance_red);
-                        int blue_moves = max(pre_moves, extra_moves_from) + off_base_from;
-                        needed_moves = 2*blue_moves - 1;
-                        if (needed_moves >= available_moves) {
-                            if (VERBOSE) {
-                                logger << "   Move " << soldier << " to " << val << "\n";
-                                logger << "   Prune game length: " << needed_moves << " > " << available_moves-1 << " da=" << distance_army << ", dr=" << distance_red << ", pm=" << pre_moves << ", sl=" << slides << ", bm=" << blue_moves << "\n";
-                                logger.flush();
-                            }
-                            continue;
-                        }
 #endif // BLUE_TO_MOVE
 #if BACKTRACK
                         if (!(useful          && filter.find(hash_rest          + sum_hash(val))) &&

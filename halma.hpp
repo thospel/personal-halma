@@ -3008,6 +3008,27 @@ struct BlueMoves {
     ParityCount parity_count;
 };
 
+// Where a red soldier may move to according to options -u and -z
+struct RedMoves {
+    static void init() COLD;
+
+    // Targets of slides are also in jump, and so is the position of the soldier
+    PosSet jump, slide;
+};
+// Indexed by the position of the soldier
+extern BoardTable<RedMoves> red_moves;
+
+// Distances to one blue army. Includes the blue soldiers on the red base. By jumping
+// over them red can get more than 1 closer to the other blue soldiers in one move
+class BlueDistance {
+  public:
+    NOINLINE void start(Army const& blue) HOT;
+    // From a position to the nearest blue soldier, in the form of Tables::Ndistance()
+    inline Nbits operator[](Coord const pos) const { return distances_[pos]; }
+  private:
+    BoardTable<Nbits> distances_;
+};
+
 // Tests if red can provide the jumpees in time (see JumpeeCount) for one blue army
 // and many red armies. Blue is to move and every remaining blue move must enter the
 // red base. The result only depends on which of the lines that the blue soldiers
