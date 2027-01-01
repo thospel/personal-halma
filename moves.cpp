@@ -372,7 +372,7 @@ Statistics NAME(uint thid,
                 }
             }
 # if !BACKTRACK
-            if (parity_deadline.active_before() && !parity_deadline.possible_before(red, symmetry)) {
+            if (parity_deadline.active() && !parity_deadline.possible_before(red, symmetry)) {
                 if (VERBOSE) logger << "  Prune other parities enter too late\n" << flush;
                 continue;
             }
@@ -752,7 +752,7 @@ Statistics NAME(uint thid,
                         logger << "   Inserted Blue id " << list.blue_id << "\n" << image.str(soldier, val, BLUE) << flush;
 #else  // BLUE_TO_MOVE
 # if !BACKTRACK
-                    if (parity_deadline.active_after() &&
+                    if (parity_deadline.active() &&
                         !parity_deadline.possible_after(red, soldier, val, symmetry)) {
                         if (VERBOSE) logger << "   Move " << soldier << " to " << val << "\n   Prune other parities enter too late\n" << flush;
                         continue;
