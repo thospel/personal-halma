@@ -2653,6 +2653,7 @@ extern Tables tables;
 // is even) and parts 2 and 3 (y is odd)
 class PosSet {
     friend class Jumpees;
+    friend class BaseEntries;
   public:
     inline PosSet(): vectors_{} {}
     // Copy per vector. Otherwise gcc can copy 2 vectors of 16 bytes as 1 vector of
@@ -2712,6 +2713,15 @@ class PosSet {
             __builtin_popcountll(parts(0)) + __builtin_popcountll(parts(1)) +
             __builtin_popcountll(parts(2)) + __builtin_popcountll(parts(3));
     }
+    // All positions with the same parity as a position in the set, also positions that are
+    // not on the board
+    inline PosSet parities() const {
+        PosSet result;
+        for (uint i=0; i<NR; ++i) result.vectors_[i] = reinterpret_cast<Vector>(vectors_[i] != Vector{});
+        return result;
+    }
+    // Number of positions with parity p
+    inline uint count(uint p) const { return __builtin_popcountll(parts(p)); }
     inline uint64_t hash() const {
         uint64_t hash = 0;
         for (uint i=0; i<4; ++i) {
@@ -2937,6 +2947,8 @@ Lines PosSet::lines() const {
 class Jumpees {
   public:
     explicit inline Jumpees(PosSet const& occupied);
+    // Also allow the jumps over jumpees that land on one of the positions
+    inline void add(Jumpees const& jumpees, PosSet const& positions);
     // All positions one jump away from a position in the set. The result can
     // contain positions outside the board
     inline PosSet jumps(PosSet const& set) const;
@@ -3129,6 +3141,52 @@ struct Enter {
     array<PosSet, 4> slide_to;
 };
 
+// Tells how many soldiers of one parity can enter the red base if every remaining blue
+// move must take a soldier from outside the red base onto it
+//
+// Jumps keep the parity of a position. So soldiers that jump onto or off the red base
+// only use positions of their own parity, which are the cells here. A blue soldier on a
+// cell stays there, so it blocks all later jumps over the cells of this parity. If blue
+// fills the cells at the border too early the cells behind them can never be filled
+//
+// A move of red that leaves a cell can be followed by other moves before blue fills a
+// cell. But there are only as many blue moves left as cells to fill, and red needs a
+// move for each cell it is still on. So the number of empty cells is limited
+class BaseEntries {
+  public:
+    // Result of most() if blue can never fill all cells
+    static uint const NEVER = 255;
+
+    void init(PosSet const& board, PosSet const& base);
+    // The largest number of blue soldiers that can enter on positions of this parity
+    // such that the remaining cells can still be filled after that
+    //   parity: of the cells
+    //   spare:  maximum number of empty cells just before a red move
+    //   filled: positions of the red base with a blue soldier
+    //   red:    all red soldiers
+    inline uint most(uint parity, uint spare, PosSet const& filled, PosSet const& red) const;
+  private:
+    // There are only tables for parities with at most MAX_CELLS cells and for spare
+    // below MAX_SPARE. most() gives no limit for the others
+    static uint const MAX_CELLS = 10;
+    static uint const MAX_SPARE = 3;
+
+    struct Cells {
+        uint nr;
+        // Number of values of spare that have a table
+        uint nr_spare;
+        // Each cell as a bit in the part of a PosSet for this parity
+        array<uint64_t, MAX_CELLS> bit;
+        // The result for each state. A state is a number in base 3 with one digit per
+        // cell: 0 for a red soldier, 1 for empty and 2 for a blue soldier. So each
+        // move leads to a higher number
+        array<vector<uint8_t>, MAX_SPARE> most;
+    };
+    array<Cells, 4> cells_;
+};
+
+extern BaseEntries base_entries;
+
 // The most recently used reasons for one blue army with or without a spare move
 // (see NextEntry)
 class Reasons {
@@ -3285,11 +3343,10 @@ class ReasonCache {
 class NextEntry {
     friend class ParityDeadline;
     friend struct BlueMoves;
-    // Number of moves to look ahead after the next one: DEPTH_RED if red makes the
-    // next move, DEPTH_BLUE if blue does. After a blue move it does not pay to look
-    // further than the next red move, because blue_to_move() looks further ahead
-    // for each red move that is made
-    static int const DEPTH_RED  = 0;
+    // Number of moves to look ahead after the next one if blue makes the next move.
+    // After a blue move red_to_move() does not look further than the next red move. That
+    // does not pay, because blue_to_move() looks further ahead for each red move that is
+    // made
     static int const DEPTH_BLUE = 4;
     // Number of moves to look ahead after the spare move and the next red move
     static int const DEPTH_SPARE = 3;
@@ -3431,9 +3488,10 @@ class NextEntry {
     //   missing:  the lines the soldiers in outside need and that have no jumpee
     Goal goal(uint64_t blue_key, PosSet const& outside, Lines missing, PosSet const& empty) const;
     // Restrict goal.targets such that a blue soldier can enter after the red move.
-    // Returns true if a blue soldier can also enter without that move
+    // Returns the blue soldiers that can enter without that move. Red soldiers on the red
+    // base don't stop them, because such a soldier can leave with the red move
     //   blue:     positions a blue soldier cannot use
-    bool allow_entry(Goal& goal, Enter const& enter, PosSet const& outside, PosSet const& blue, Jumpees const& jumpees) const;
+    PosSet allow_entry(Goal& goal, Enter const& enter, PosSet const& outside, PosSet const& blue, Jumpees const& jumpees) const;
     // Restrict goal.targets such that a blue soldier can enter after the red move,
     // and to positions red can reach if red must move to a target. Returns false if
     // no target is left
@@ -3480,6 +3538,38 @@ class NextEntry {
     //   nr:        number of blue soldiers outside the red base
     //   red_moves: number of red moves before the next blue move (0 or 1)
     bool jumpees_in_time(Enter const& enter, PosSet const& blue, PosSet const& red, uint nr, uint red_moves) const;
+
+    // Test if enough soldiers can enter early enough when blue is to move. This is
+    // jumpees_in_time() with two more limits:
+    // - The number of soldiers of one parity that can enter (see BaseEntries)
+    // - If red is on all holes of a parity one of the red moves must leave such a hole
+    //   before a soldier with that parity can jump onto it. A red soldier that jumps
+    //   keeps its parity, and a soldier never jumps over positions of its own parity. So
+    //   that move only provides a jumpee if it is a slide to a position next to the base
+    NOINLINE bool entries_in_time(Enter const& enter, PosSet const& blue, PosSet const& red) const;
+    // Largest number of holes that red must leave for the soldiers of one parity at which
+    // others_in_time() still looks at that parity. With more red moves than this there
+    // are nearly always enough jumpees for another soldier
+    static uint const OTHERS_MOVES = 3;
+    // Test if another soldier can enter before the soldiers of one parity are used up
+    //
+    // Take a parity with red soldiers on all its holes before a red move. As long as only
+    // soldiers of this parity enter, each red move must leave one of these holes, and
+    // blue fills that same hole. So no other red soldier moves, and these red moves only
+    // provide jumpees on positions of this parity or next to the red base. Blue can do
+    // this a limited number of times (see BaseEntries). Before the next blue move red
+    // can move any soldier, but then a soldier with another parity must enter
+    //   red_moves: number of red moves before the next blue move (0 or 1)
+    NOINLINE bool others_in_time(Enter const& enter, PosSet const& blue, PosSet const& red, uint red_moves) const;
+    // The part of others_in_time() for one parity that most boards do not need
+    //   nr_moves: number of red moves that must leave a hole of this parity
+    //   any_move: whether red also has a move with any soldier before another soldier
+    //             must enter
+    //   before:   positions from which a soldier with an open hole can jump onto the red
+    //             base with the jumpees that are there. Only used if any_move is set
+    //   after:    the same, but also with the jumpee from one move of any red soldier
+    NOINLINE bool other_enters(uint parity, PosSet const& blue, PosSet const& red, uint nr_moves, bool any_move,
+                               PosSet before, PosSet after) const;
 
     // Test if the game can still be won in time when red or blue is to move
     //   nr:          number of blue soldiers outside the red base
@@ -3564,6 +3654,19 @@ class NextEntry {
     Lines needed_;
     array<PosSet, LINES_DIAGONAL+MAX_X+MAX_Y-1> needed_by_;
 };
+
+uint BaseEntries::most(uint parity, uint spare, PosSet const& filled, PosSet const& red) const {
+    Cells const& cells = cells_[parity];
+    if (spare >= cells.nr_spare) return cells.nr;
+    uint64_t const filled_cells = filled.parts(parity);
+    uint64_t const red_cells    = red.parts(parity);
+    uint state = 0;
+    for (uint i=cells.nr; i-- > 0;) {
+        uint64_t const bit = cells.bit[i];
+        state = 3*state + (filled_cells & bit ? 2 : (red_cells & bit) == 0);
+    }
+    return cells.most[spare][state];
+}
 
 NextEntry::Moved NextEntry::prepare(Source const& source, Coord from, Coord to) const {
     PosSet const red = (source.red - PosSet{from}) | PosSet{to};
