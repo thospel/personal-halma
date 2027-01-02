@@ -2,7 +2,9 @@
 #include <cstdlib>
 
 #include <array>
+#include <atomic>
 #include <chrono>
+#include <functional>
 #include <iomanip>
 #include <future>
 #include <limits>
@@ -2654,6 +2656,7 @@ extern Tables tables;
 class PosSet {
     friend class Jumpees;
     friend class BaseEntries;
+    friend class BaseExits;
   public:
     inline PosSet(): vectors_{} {}
     // Copy per vector. Otherwise gcc can copy 2 vectors of 16 bytes as 1 vector of
@@ -3139,6 +3142,8 @@ struct Enter {
     PosSet slide;
     // Soldiers that may enter with a slide to a position with the given parity
     array<PosSet, 4> slide_to;
+    // BaseExits::states() of the blue army
+    array<uint, 4> state;
 };
 
 // Tells how many soldiers of one parity can enter the red base if every remaining blue
@@ -3186,6 +3191,94 @@ class BaseEntries {
 };
 
 extern BaseEntries base_entries;
+
+// Looks up a value for each combination of a few bits of a 64 bit word. Multiplying the
+// selected bits by a suitable factor moves a different number to the highest bits for each
+// combination
+class BitTable {
+  public:
+    // Returns the value for a combination of the bits in mask
+    using Value = function<uint(uint64_t bits)>;
+    void init(uint64_t mask, Value const& value) COLD;
+    // The value for the bits of the word that are in the mask
+    inline uint operator[](uint64_t word) const { return values_[(word & mask_) * factor_ >> shift_]; }
+  private:
+    uint64_t mask_ = 0, factor_ = 0;
+    uint shift_ = 0;
+    vector<uint16_t> values_;
+};
+
+// Tests if the red base can still be emptied by red and filled by blue if every
+// remaining blue move must take a soldier from outside the red base onto it
+//
+// Each red soldier on the red base needs one of the remaining red moves to leave it. The
+// other red moves are spare. Blue fills one position of the red base per move and never
+// leaves one. So before each red move the number of empty positions of the red base is the
+// number of spare red moves that are left, and that is often only 1
+//
+// A red soldier outside the red base can only move with a spare red move. Until then it
+// closes its position for all other soldiers. Without such a move blue can only enter a
+// position of the red base (a cell) by a jump from a position outside that has no red
+// soldier, by a slide, or through other empty cells of the same parity
+//
+// The cells of each parity are looked at separately. Everything that is not known is
+// decided in favor of blue: all jumpees are there, red can leave every cell, and after the
+// first move of a red soldier outside the red base no position outside is closed any more
+class BaseExits {
+  public:
+    BaseExits() = default;
+    ~BaseExits();
+    void init(PosSet const& board, PosSet const& base);
+    // For each parity the number of the state of the red base with these blue soldiers and
+    // no red soldiers. 0 for a parity that is not tested
+    array<uint, 4> states(PosSet const& blue) const HOT;
+    // Whether the red base can still be filled
+    //   enter: for this blue army
+    //   spare: number of spare red moves that are left
+    NOINLINE bool possible(Enter const& enter, PosSet const& red, uint spare) const HOT;
+  private:
+    // Parities with more cells and boards with more spare moves are not tested
+    static uint const MAX_CELLS = 10;
+    static uint const MAX_SPARE = 3;
+
+    // For each state the smallest number of spare moves with which all cells can be
+    // filled, MAX_SPARE+1 if it is higher. A state is a number in base 3 with one digit
+    // per cell: 0 for a red soldier, 1 for empty and 2 for a blue soldier
+    using Needed = vector<uint8_t>;
+    struct Cells {
+        // The first nr_border cells can be reached from outside with a jump or slide
+        uint nr = 0, nr_border = 0;
+        // Each cell as a bit in the part of a PosSet for this parity
+        array<uint64_t, MAX_CELLS> bit;
+        // For the red soldiers on the cells of a board: what they subtract from the
+        // number of the state without soldiers. A blue soldier adds the same
+        BitTable state;
+        uint state_empty;
+        // For the red soldiers outside the red base: a bit for each border cell that can
+        // be reached with a jump from a position outside without a red soldier
+        BitTable enter;
+        // The positions outside the red base from which a slide can reach each cell
+        array<PosSet, MAX_CELLS> beside;
+        // The cells that can be reached from each cell with one jump
+        array<uint, MAX_CELLS> near;
+        // The result for each combination of border cells that can be entered directly
+        // from outside. Calculated when it is first needed
+        mutable vector<atomic<Needed const*>> needed;
+        // The same if all border cells can be entered
+        uint8_t const* open;
+    };
+    Needed const& needed(Cells const& cells, uint enter) const;
+    // The result for a board where red soldiers close some of the border cells for jumps
+    //   sliders: blue soldiers that may enter with a slide to this parity
+    //   in:      the border cells that can be entered with a jump from outside
+    uint8_t const* needed_closed(Cells const& cells, PosSet const& sliders, uint in) const;
+    // Tries all orders in which blue can fill the cells and red can leave them
+    Needed const* calculate(Cells const& cells, uint enter) const COLD;
+
+    array<Cells, 4> cells_;
+};
+
+extern BaseExits base_exits;
 
 // The most recently used reasons for one blue army with or without a spare move
 // (see NextEntry)
@@ -3342,6 +3435,7 @@ class ReasonCache {
 // nothing is known
 class NextEntry {
     friend class ParityDeadline;
+    friend class BaseExits;
     friend struct BlueMoves;
     // Number of moves to look ahead after the next one if blue makes the next move.
     // After a blue move red_to_move() does not look further than the next red move. That
