@@ -192,7 +192,9 @@ Statistics NAME(uint thid,
         }
         subset_from.compress();
 # if !BACKTRACK
-        parity_deadline.start(bZ, available_moves, subset_from.armies().size());
+        // In a beam search this test takes more time than it saves
+        if (!beam_search.active())
+            parity_deadline.start(bZ, available_moves, subset_from.armies().size());
 # endif // !BACKTRACK
 #endif // BLUE_TO_MOVE
         // For the blue army and for its mirror image, each calculated when it is first
@@ -231,6 +233,9 @@ Statistics NAME(uint thid,
                     opponent_armies.cat(red_id) :
                     moving_armies.cat(red_id)};
             if (CHECK) red.check(__FILE__, __LINE__);
+#if !BACKTRACK
+            if (beam_search.skips(blue, red)) continue;
+#endif // !BACKTRACK
 
             auto& image = symmetry ? image_symmetric : image_normal;
             image.set(red, RED);

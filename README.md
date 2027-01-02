@@ -227,7 +227,8 @@ So the minimum for this board is 30
 
 Choosing the restrictions takes some experimenting. More restrictions make the
 search lighter, but also make it more likely that every solution is missed. The
-[stored reports](#reports) show which ones were used for each solution
+[stored reports](#reports) show which ones were used for each solution. The option
+`-k` needs no such choice, see [Beam searches](#beam-searches)
 
 Do not start with an N that is far too high. The extra moves leave so much
 freedom that few positions can be discarded, and the search becomes enormous
@@ -348,6 +349,53 @@ divides the squares into four groups, and a piece can only change group by
 sliding. With `-b n` the number of red pieces in each group may differ from an
 equal division by at most `n`. The restriction is looser early in the game and
 tightens towards the end
+
+### Beam searches
+
+| Option | Meaning |
+|---|---|
+| `-k` | Look for a game with many beam searches, until one is found or until you stop the program. Switches on `-z` and `-Z` |
+
+`-k` is meant for games that are too large for a normal search. There is nothing
+to tune, and the same command always finds the same game, with any number of
+threads. Like the restrictions above, `-k` can find games, but cannot prove that
+there are none
+
+A beam search keeps only the boards that look best after each move. The number
+of boards it keeps is the beam width. To compare boards the program estimates how
+many moves blue still needs. That estimate is the sum of:
+
+- the number of blue pieces outside the red base
+- the slides that blue needs to get the right number of pieces in each of the four
+  groups of squares described below `-b`
+- the number of red pieces inside the red base
+- the pieces to jump over and the slides that are missing on the best ways into the
+  red base. This is the average over the blue pieces outside the red base, calculated
+  per group of squares and then added up
+
+Boards with the same estimate are ordered by the distances of the blue pieces to the
+red base, and then by the distances of the red pieces to the diagonal between the
+bases
+
+The first move of blue matters a lot, and a beam search can easily drop the right
+one. So the first moves are divided into 24 groups, and each beam search looks at one
+group. Successive halving finds the promising groups: after each round of searches
+the better half of the groups goes on to the next round, with more and wider
+searches. After four rounds a new cycle starts with all groups and twice the beam
+width. Each of these searches gives slightly different weights to the parts of the
+estimate
+
+On a small board the first round can turn out to be a complete search under the
+restrictions, because no boards had to be dropped. If it found no game, the program
+says so and stops
+
+The program prints a line for each round. When a search finds a game, the program
+repeats that search to show the game and to write the report. There is no report if you
+stop the program before that. Each thread runs its own beam search, which takes 100
+to 200 MB in the first cycle on a 16x16 board, and more in later cycles
+
+`-k` can be combined with `-P` and `-C`, but not with the other restrictions, and not
+with `-i`, `-p`, `-q`, `-Q`, `-R`, `-f`, `-v` or `-V`
 
 ### Running the search
 
