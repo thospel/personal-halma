@@ -18,16 +18,17 @@ CXXFLAGS += -DCOMMIT="`git rev-parse HEAD`" -DCOMMIT_TIME="`git show -s --format
 
 all: halma
 
-halma.o fast_moves.o slow_moves.o: halma.hpp xxhash64.h system.hpp Makefile
+halma.o beam.o fast_moves.o slow_moves.o: halma.hpp xxhash64.h system.hpp Makefile
 halma.o: pdqsort.h
 system.o: system.hpp Makefile
 
 halma.o: halma.cpp
+beam.o: beam.cpp
 fast_moves.o: fast_moves.cpp all_moves.cpp moves.cpp
 slow_moves.o: slow_moves.cpp all_moves.cpp moves.cpp
 system.o: system.cpp git_time
 
-halma: halma.o fast_moves.o slow_moves.o system.o
+halma: halma.o beam.o fast_moves.o slow_moves.o system.o
 	$(CXX) $(LDFLAGS) -pthread $^ $(LOADLIBES) $(LDLIBS) -o $@
 
 git_time: FORCE

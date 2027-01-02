@@ -170,7 +170,7 @@ Align AlignFill(uint8_t byte) {
 inline bool heuristics() ALWAYS_INLINE;
 bool heuristics() {
     // Nominally should also have !closed_loop && !pass, but implied by !pass
-    return balance >= 0 || prune_slide || prune_jump || cut || unidirectional_red || red_corridor >= 0 || red_bridge || california_blue || california_red || !pass;
+    return balance >= 0 || prune_slide || prune_jump || cut || unidirectional_red || red_corridor >= 0 || red_bridge || california_blue || california_red || !pass || beam_search.active();
 }
 
 std::random_device rnd;
@@ -3058,6 +3058,131 @@ PosSet Jumpees::reachable(PosSet set, PosSet const& land) const {
     return set;
 }
 
+BoardTable<uint8_t> BoardScore::distance_;
+BoardTable<uint8_t> BoardScore::off_diagonal_;
+PosSet BoardScore::edge_;
+array<int, 4> BoardScore::base_parity_;
+
+// All positions one slide away from a position in the set. The result can contain
+// positions outside the board
+inline PosSet slides_from(PosSet const& set) {
+    PosSet const left = set.left(), right = set.right();
+    PosSet result = left | right | set.up() | set.down();
+    if (RULES != 4) result = result | right.up() | left.down();
+    if (RULES == 8) result = result | left.up()  | right.down();
+    return result;
+}
+
+void BoardScore::init() {
+    edge_ = (slides_from(red_base_set) & board_set) - red_base_set;
+    for (uint p=0; p<4; ++p) base_parity_[p] = red_base_set.count(p);
+
+    distance_.zero();
+    PosSet reached = red_base_set;
+    for (uint8_t distance = 1; true; ++distance) {
+        PosSet const added = (slides_from(reached) & board_set) - reached;
+        if (added.empty()) break;
+        added.any_of([&](Coord const pos) {
+            distance_[pos] = distance;
+            return false;
+        });
+        reached = reached | added;
+    }
+
+    off_diagonal_.zero();
+    if (X+Y > 2)
+        board_set.any_of([&](Coord const pos) {
+            int const off = static_cast<int>(pos.x() * (Y-1)) - static_cast<int>(pos.y() * (X-1));
+            off_diagonal_[pos] = 2 * abs(off) / static_cast<int>(X+Y-2);
+            return false;
+        });
+}
+
+// The number of moves blue still needs is estimated as the sum of these terms:
+// - outside: blue soldiers that are not on the red base. Each needs a move
+// - slides:  slides blue needs to get the right number of soldiers on each parity,
+//            since jumps never change the parity. Each soldier next to the red base
+//            can do one of them in the move that brings it in
+// - red:     red soldiers on the red base. Each must move away
+// - help:    jumpees and slides that are missing on the best way in of a soldier
+//            outside the red base. Soldiers on the same parity can use the same ways
+//            in, so this is the average per parity, added up over the parities
+// Boards that need the same number of moves are ordered by:
+// - the distances from the blue soldiers to the red base. The ways in that help looks
+//   at change, and a soldier that is nearer can use more of them
+// - the distances from the red soldiers to the diagonal between the bases. Blue moves
+//   along that diagonal, so red soldiers far away from it are no jumpees
+// - a hash, so that the order never depends on how the boards are stored
+uint64_t BoardScore::get(Army const& blue_army, Army const& red_army, Factors const& factors) {
+    // No way in is counted as longer than this
+    uint const MAX_HELP = 12;
+
+    PosSet const blue{blue_army}, red{red_army};
+    PosSet const occupied = blue | red;
+    PosSet const empty    = board_set - occupied;
+    PosSet const outside  = blue - red_base_set;
+
+    array<int, 4> surplus;
+    for (uint p=0; p<4; ++p) surplus[p] = blue.count(p) - base_parity_[p];
+    int slides = 0;
+    if (RULES == 4) {
+        // A slide changes one coordinate, so it moves a soldier to the next or the
+        // previous parity in the cycle 0, 1, 3, 2
+        array<int, 4> sum{{0, surplus[0], surplus[0]+surplus[1], surplus[0]+surplus[1]+surplus[3]}};
+        sort(sum.begin(), sum.end());
+        slides = sum[3] + sum[2] - sum[1] - sum[0];
+    } else
+        for (int s: surplus) slides += max(s, 0);
+    slides = max(slides - static_cast<int>((blue & edge_).count()), 0);
+
+    // Search backward from the empty positions of the red base for the soldiers that
+    // can enter without help, with one missing jumpee or slide, and so on
+    Jumpees const jumpees{occupied}, missing{empty};
+    // Soldiers that are in the way are ignored, except blue soldiers that are at home
+    PosSet const allowed = board_set - (blue & red_base_set);
+    PosSet level = red_base_set & empty;
+    PosSet seen = level;
+    array<uint, 4> help{{0, 0, 0, 0}};
+    PosSet todo = outside;
+    for (uint cost = 0; cost < MAX_HELP && !todo.empty(); ++cost) {
+        level = jumpees.reachable(level, allowed - seen);
+        seen = seen | level;
+        PosSet const found = level & todo;
+        for (uint p=0; p<4; ++p) help[p] += cost * found.count(p);
+        todo = todo - found;
+        PosSet next = ((slides_from(level) & board_set) - red_base_set) | (missing.jumps(level) & allowed);
+        // Red must leave these positions first
+        if (cost == 0) next = next | (red & red_base_set);
+        level = next - seen;
+        seen = seen | level;
+    }
+
+    uint64_t needed =
+        factors[0] * outside.count() +
+        factors[1] * slides +
+        factors[2] * (red & red_base_set).count();
+    for (uint p=0; p<4; ++p)
+        if (uint const soldiers = outside.count(p))
+            needed += factors[3] * (help[p] + MAX_HELP * todo.count(p)) / soldiers;
+    // In units of 0.01 move
+    needed = (needed + FACTOR_ONE/200) / (FACTOR_ONE/100);
+
+    uint distance = 0, off_diagonal = 0;
+    for (auto const pos: blue_army) distance     += distance_[pos];
+    for (auto const pos: red_army)  off_diagonal += off_diagonal_[pos];
+
+    auto const hash = [](PosSet const& blue, PosSet const& red) {
+        return blue.hash() * UINT64_C(0xbf58476d1ce4e5b9) ^ red.hash();
+    };
+    uint64_t const mixed = min(hash(blue, red), hash(blue.mirror(), red.mirror())) * UINT64_C(0x94d049bb133111eb);
+
+    return
+        min<uint64_t>(needed, 0xfffe) << 48 |
+        static_cast<uint64_t>(min(distance, 1023U)) << 38 |
+        static_cast<uint64_t>(min(off_diagonal, 1023U)) << 28 |
+        mixed >> 36;
+}
+
 void JumpeeTest::start(Army const& blue) {
     Lines lines = 0;
     missing_ = 0;
@@ -5590,6 +5715,11 @@ void Svg::parameters(time_t start_time, time_t stop_time) {
             out_ << "disallow closed loops";
         }
     }
+    if (beam_search.active()) {
+        if (heuristics) out_ << "<br />";
+        heuristics = true;
+        out_ << beam_search;
+    }
     if (!heuristics)
         out_ << "None";
     if (red_file)
@@ -6107,8 +6237,6 @@ void save_largest_red(vector<ArmyId> const& largest_red) {
 }
 
 int solve(Board const& board, int nr_moves, Solution& solution,
-          StatisticsList& stats_list, Sec::rep& duration) COLD;
-int solve(Board const& board, int nr_moves, Solution& solution,
           StatisticsList& stats_list, Sec::rep& duration) {
     auto start_solve = chrono::steady_clock::now();
     auto const set_duration = [&duration, start_solve]() {
@@ -6160,6 +6288,10 @@ int solve(Board const& board, int nr_moves, Solution& solution,
             heuristics = true;
             cout << ", disallow closed loops";
         }
+    }
+    if (beam_search.active()) {
+        heuristics = true;
+        cout << ", " << beam_search;
     }
     if (!heuristics)
         cout << ", no heuristics";
@@ -6273,6 +6405,12 @@ int solve(Board const& board, int nr_moves, Solution& solution,
                 cout << "Unexpected early solution. Bailing out" << endl;
             ++i;
             break;
+        }
+        if (beam_search.active()) {
+            size_t const kept = blue_to_move ?
+                beam_search.choose(boards_blue, moved_armies, opponent_armies, nr_moves-1) :
+                beam_search.choose(boards_red,  opponent_armies, moved_armies, nr_moves-1);
+            cout << setw(18) << "keep " << kept << " boards" << endl;
         }
     }
     set_duration();
@@ -6648,6 +6786,12 @@ prove that there are none:
   -P         Players may not pass
   -C         Like -P, and a chain of jumps may not end where it started
 
+Searching for a game:
+  -k         Use beam searches, which keep only the boards that look best after
+             each move. Many narrow searches try different first moves, and the
+             most promising moves get wider searches. Goes on until a game is
+             found or until you stop it. Switches on -z and -Z
+
 Running the search:
   -t n       Number of threads. Default: one for each processor
   -A         File the report under solutions/ or failures/ instead of attempts/
@@ -6681,11 +6825,12 @@ Special purposes:
 
 void my_main(int argc, char const* const* argv) COLD;
 void my_main(int UNUSED argc, char const* const* argv) {
-    GetOpt options("b:B:t:ICPsHSjpqQ:eEFf:vV:R:Ax:y:r:a:c:LMiTuzZw:Wh", argv);
+    GetOpt options("b:B:t:ICPsHSjkpqQ:eEFf:vV:R:Ax:y:r:a:c:LMiTuzZw:Wh", argv);
     long long int val;
     bool replay = false;
     bool batch = true;
     bool input = false;
+    bool beam_searches = false;
     while (options.next())
         switch (options.option()) {
             case 'A': attempt     = false; break;
@@ -6705,6 +6850,7 @@ void my_main(int UNUSED argc, char const* const* argv) {
               // Intential drop through to pass
             case 'P': pass        = false; break;
             case 'j': prune_jump  = true; break;
+            case 'k': beam_searches = true; break;
             case 'u': unidirectional_red  = true; break;
             case 'w':
               val = atoll(options.arg());
@@ -6777,6 +6923,13 @@ void my_main(int UNUSED argc, char const* const* argv) {
         }
     if (closed_loop && pass)
         closed_loop = false;
+    if (beam_searches) {
+        if (prune_slide || prune_jump || unidirectional_red || red_corridor >= 0 || red_bridge || balance >= 0 || balance_delay || cut)
+            throw(range_error("Option -k cannot be combined with -s, -j, -u, -w, -W, -b, -B or -c"));
+        if (input || replay || testq || testQ || sample_subset_red || red_file || verbose || verbose_move)
+            throw(range_error("Option -k cannot be combined with -i, -p, -q, -Q, -R, -f, -v or -V"));
+        california_red = california_blue = true;
+    }
 
     if (batch) sched_batch();
     imbue(cout);
@@ -6805,6 +6958,7 @@ void my_main(int UNUSED argc, char const* const* argv) {
     init_red_landings();
     next_entry.init();
     RedMoves::init();
+    BoardScore::init();
 
     cout << "Time " << time_string() << "\n";
     cout << "Pid: " << PID << "\n";
@@ -6895,6 +7049,14 @@ void my_main(int UNUSED argc, char const* const* argv) {
     if (is_terminated()) return;
 
     auto start_time = now();
+    if (beam_searches) {
+        BeamSearch::Plan winner;
+        if (!successive_halving(start_board, nr_moves, winner)) return;
+        beam_search.start(winner, nr_moves);
+        // With more threads the final position that is shown would depend on which
+        // thread is the first to find one
+        nr_threads = 1;
+    }
     // Without a search only the red army is known
     Solution solution;
     int solution_moves;
@@ -6907,6 +7069,8 @@ void my_main(int UNUSED argc, char const* const* argv) {
             solve(start_board, nr_moves, solution, stats_list_solve, solve_duration);
     // No report if option -Q stopped the search before the first move
     if (solution_moves < 0 && stats_list_solve.empty()) return;
+    if (beam_searches && solution_moves < 0 && !is_terminated())
+        throw_logic("The repeated search did not find the game");
     if (solution_moves >= 0)
         backtrack(start_board, nr_moves, solution_moves, solution,
                   stats_list_backtrack, backtrack_duration, boards);

@@ -4336,3 +4336,100 @@ inline StatisticsE make_all_red_moves_backtrack
          solution_moves, red_backtrack, red_backtrack_symmetric,
          nr_moves);
 }
+
+// An estimate of how far a board is from the end of the game. Option -k uses it to
+// choose the boards that stay. Nothing else depends on how the score is calculated
+class BoardScore {
+  public:
+    // The score is a sum of terms that each count moves, see get()
+    static uint const TERMS = 4;
+    // Each term is multiplied by a factor. This one counts a move as one move
+    static uint const FACTOR_ONE = 1000;
+    using Factors = array<uint, TERMS>;
+    // No board has this score
+    static uint64_t const WORST = ~UINT64_C(0);
+
+    // The tables must have been initialized
+    static void init() COLD;
+    // A lower score is better. A board and its mirror image have the same score.
+    // Apart from that two boards almost never have the same score.
+    // All calculations use integers, so the score is the same on every machine
+    static NOINLINE uint64_t get(Army const& blue, Army const& red, Factors const& factors) PURE HOT;
+  private:
+    // Slides to the nearest position of the red base on an empty board
+    static BoardTable<uint8_t> distance_;
+    // Distance to the diagonal between the two bases
+    static BoardTable<uint8_t> off_diagonal_;
+    // Positions next to the red base
+    static PosSet edge_;
+    // Number of positions of the red base with each parity
+    static array<int, 4> base_parity_;
+};
+
+// A search that only keeps the boards with the best scores after each move. The number
+// of boards it keeps is the beam width. It only looks at a part of blue's first moves,
+// see successive_halving()
+class BeamSearch {
+  public:
+    // Blue's first moves are divided into this number of groups
+    static uint const GROUPS = 24;
+
+    // All choices that determine which boards are kept
+    struct Plan {
+        uint cycle;
+        uint round;
+        // Counts all searches, starting from 1
+        uint number;
+        // Searches with the same variation use the same factors in the score
+        uint variation;
+        uint group;
+        // The beam width
+        size_t width;
+    };
+
+    void start(Plan const& plan, int nr_moves) COLD;
+    inline bool active() const PURE { return active_; }
+    // Whether the search must not continue from a board
+    inline bool skips(Army const& blue, Army const& red) const {
+        return UNLIKELY(limited_) && score(blue, red) > limit_;
+    }
+    // Decide which boards are kept when left moves are left. Returns their number
+    size_t choose(BoardSetBlue const& boards, ArmySet const& blue_armies, ArmySet const& red_armies, int left) COLD;
+    size_t choose(BoardSetRed  const& boards, ArmySet const& blue_armies, ArmySet const& red_armies, int left) COLD;
+    // Whether boards were dropped because of their score
+    bool dropped() const PURE { return dropped_; }
+    void print(ostream& os) const COLD;
+  private:
+    template<class BoardSet, class BoardSubset>
+    size_t _choose(BoardSet const& boards, ArmySet const& blue_armies, ArmySet const& red_armies, int left);
+    // BoardScore::WORST if the board is in another group
+    NOINLINE uint64_t score(Army const& blue, Army const& red) const PURE HOT;
+
+    Plan plan_;
+    // The factors for boards after a red and after a blue move
+    array<BoardScore::Factors, 2> factors_;
+    int nr_moves_;
+    // Number of moves that are left on the boards of the current set
+    int left_;
+    // The highest score that is kept
+    uint64_t limit_;
+    // Whether any board of the current set can be skipped
+    bool limited_ = false;
+    bool active_  = false;
+    bool dropped_ = false;
+};
+
+extern BeamSearch beam_search;
+
+inline ostream& operator<<(ostream& os, BeamSearch const& search) {
+    search.print(os);
+    return os;
+}
+
+int solve(Board const& board, int nr_moves, Solution& solution,
+          StatisticsList& stats_list, Sec::rep& duration) COLD;
+
+// Run beam searches until one of them finds a game of nr_moves moves. Returns whether
+// that happened, and which search it was. Successive halving chooses the searches: after
+// each round only the better half of the groups of first moves goes on, with wider beams
+bool successive_halving(Board const& board, int nr_moves, BeamSearch::Plan& winner) COLD;
