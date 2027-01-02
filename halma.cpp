@@ -2752,6 +2752,7 @@ void NextEntry::init() {
                 if (lines >> i & 1) needed_by_[i].set(pos);
         }
     base_entries.init(board_, red_base_);
+    base_exits.init(board_, red_base_);
 }
 
 void BaseEntries::init(PosSet const& board, PosSet const& base) {
@@ -2817,6 +2818,172 @@ void BaseEntries::init(PosSet const& board, PosSet const& base) {
             }
         }
     }
+}
+
+BaseExits::~BaseExits() {
+    for (auto& cells: cells_)
+        for (auto& needed: cells.needed) delete needed.load();
+}
+
+void BitTable::init(uint64_t mask, Value const& value) {
+    mask_ = mask;
+    uint64_t seed = 0;
+    for (uint bits = max(__builtin_popcountll(mask), 1);; ++bits) {
+        shift_ = 64 - bits;
+        for (uint i=0; i<1000; ++i) {
+            // Factors with few bits work best
+            factor_ = ~UINT64_C(0);
+            for (uint j=0; j<3; ++j) factor_ &= murmur_mix(murmur_mix(++seed));
+            values_.assign(static_cast<size_t>(1) << bits, 0);
+            vector<bool> used(values_.size());
+            // All combinations of the bits in the mask
+            uint64_t part = 0;
+            do {
+                size_t const index = part * factor_ >> shift_;
+                if (used[index]) break;
+                used[index] = true;
+                values_[index] = value(part);
+                part = (part - mask) & mask;
+            } while (part);
+            if (part == 0) return;
+        }
+    }
+}
+
+void BaseExits::init(PosSet const& board, PosSet const& base) {
+    Jumpees const everywhere{board};
+    for (uint p=0; p<4; ++p) {
+        Cells& cells = cells_[p];
+        cells.nr = cells.nr_border = 0;
+        if (base.count(p) > MAX_CELLS) continue;
+        array<PosSet, MAX_CELLS> pos;
+        // The positions outside the red base from which a jump can reach each cell
+        array<uint64_t, MAX_CELLS> gates;
+        uint64_t all_gates = 0;
+        for (bool const border: {true, false}) {
+            base.with_parity(p).any_of([&](Coord coord) {
+                PosSet const cell{coord};
+                PosSet const from   = (everywhere.jumps(cell) & board) - base;
+                PosSet const beside = next_entry.slides(cell) - base;
+                if ((from | beside).empty() == border) return false;
+                pos[cells.nr] = cell;
+                gates[cells.nr] = from.parts(p);
+                all_gates |= from.parts(p);
+                cells.bit[cells.nr] = cell.parts(p);
+                cells.beside[cells.nr] = beside;
+                ++cells.nr;
+                return false;
+            });
+            if (border) cells.nr_border = cells.nr;
+        }
+        cells.state_empty = 0;
+        for (uint i=0, power=1; i<cells.nr; ++i, power *= 3) {
+            cells.state_empty += power;
+            PosSet const jumps = everywhere.jumps(pos[i]);
+            cells.near[i] = 0;
+            for (uint j=0; j<cells.nr; ++j)
+                if (!(jumps & pos[j]).empty()) cells.near[i] |= 1 << j;
+        }
+        cells.state.init(base.parts(p), [&](uint64_t bits) {
+            uint sum = 0;
+            for (uint i=0, power=1; i<cells.nr; ++i, power *= 3)
+                if (bits & cells.bit[i]) sum += power;
+            return sum;
+        });
+        cells.enter.init(all_gates, [&](uint64_t bits) {
+            uint enter = 0;
+            for (uint i=0; i<cells.nr_border; ++i)
+                if (gates[i] & ~bits) enter |= 1 << i;
+            return enter;
+        });
+        for (auto& needed: cells.needed) delete needed.load();
+        cells.needed = vector<atomic<Needed const*>>(static_cast<size_t>(1) << cells.nr_border);
+        cells.open = needed(cells, (1 << cells.nr_border) - 1).data();
+    }
+}
+
+BaseExits::Needed const& BaseExits::needed(Cells const& cells, uint enter) const {
+    auto& place = cells.needed[enter];
+    Needed const* result = place.load(memory_order_acquire);
+    if (LIKELY(result)) return *result;
+    // Two threads can do the same calculation at the same time. Only one result is kept
+    Needed const* const calculated = calculate(cells, enter);
+    if (place.compare_exchange_strong(result, calculated, memory_order_acq_rel)) return *calculated;
+    delete calculated;
+    return *result;
+}
+
+BaseExits::Needed const* BaseExits::calculate(Cells const& cells, uint enter) const {
+    uint const nr = cells.nr;
+    // The result after a red soldier outside the red base moved
+    uint const border = (1 << cells.nr_border) - 1;
+    Needed const* const open = enter == border ? nullptr : &needed(cells, border);
+
+    array<uint, MAX_CELLS> power;
+    uint nr_states = 1;
+    for (uint i=0; i<nr; ++i, nr_states *= 3) power[i] = nr_states;
+    // For each set of empty cells the ones that can be reached from outside
+    vector<uint> reach(static_cast<size_t>(1) << nr);
+    for (uint empty=0; empty < reach.size(); ++empty) {
+        uint set = enter & empty;
+        for (uint old = ~set; old != set;) {
+            old = set;
+            for (uint i=0; i<nr; ++i)
+                if (old >> i & 1) set |= cells.near[i] & empty;
+        }
+        reach[empty] = set;
+    }
+
+    auto const result = new Needed(nr_states, MAX_SPARE+1);
+    Needed& needed = *result;
+    needed[nr_states-1] = 0;
+    for (uint spare=0; spare <= MAX_SPARE; ++spare)
+        for (uint state = nr_states; state-- > 0;) {
+            if (needed[state] <= spare) continue;
+            uint red = 0, empty = 0;
+            for (uint i=0, rest=state; i<nr; ++i, rest /= 3) {
+                red   |= (rest % 3 == 0) << i;
+                empty |= (rest % 3 == 1) << i;
+            }
+            bool const red_can_move = static_cast<uint>(__builtin_popcount(empty)) <= spare;
+            uint const change = reach[empty] | (red_can_move ? red : 0);
+            bool possible = red_can_move && spare && open && (*open)[state] <= spare-1;
+            for (uint i=0; i<nr && !possible; ++i)
+                possible = change >> i & 1 && needed[state + power[i]] <= spare;
+            if (possible) needed[state] = spare;
+        }
+    return result;
+}
+
+array<uint, 4> BaseExits::states(PosSet const& blue) const {
+    array<uint, 4> states{};
+    for (uint p=0; p<4; ++p) {
+        Cells const& cells = cells_[p];
+        if (cells.nr) states[p] = cells.state_empty + cells.state[blue.parts(p)];
+    }
+    return states;
+}
+
+bool BaseExits::possible(Enter const& enter, PosSet const& red, uint spare) const {
+    if (spare > MAX_SPARE) return true;
+    for (uint p=4; p-- > 0;) {
+        Cells const& cells = cells_[p];
+        if (cells.nr == 0) continue;
+        uint64_t const red_part = red.parts(p);
+        uint const state = enter.state[p] - cells.state[red_part];
+        uint const in = cells.enter[red_part];
+        uint8_t const* const needed = in == (1U << cells.nr_border) - 1 ?
+            cells.open : needed_closed(cells, enter.slide_to[p], in);
+        if (needed[state] > spare) return false;
+    }
+    return true;
+}
+
+uint8_t const* BaseExits::needed_closed(Cells const& cells, PosSet const& sliders, uint in) const {
+    if (!sliders.empty())
+        for (uint i=0; i<cells.nr_border; ++i)
+            if (!(cells.beside[i] & sliders).empty()) in |= 1 << i;
+    return needed(cells, in).data();
 }
 
 PosSet::PosSet(Army const& army): PosSet{} {
@@ -3101,6 +3268,7 @@ void Enter::set(PosSet const& blue) {
     jump = blue;
     slide = PosSet{};
     slide_to.fill(PosSet{});
+    state = base_exits.states(blue);
     // Without a wrong parity soldiers can only slide if their changes of parity can
     // cancel out
     if (edge_count == 0 || (min_slides(parity_count) == 0 && !tables.slides_can_cancel())) return;
@@ -4017,6 +4185,9 @@ bool NextEntry::red_to_move(PosSet const& blue, PosSet const& red) const {
         PosSet const movers = outside.count() > (red & red_base_).count() ? red : red & red_base_;
         if (((slides(movers) | reachable(movers, jumpees, empty)) & next.targets).empty()) return false;
     }
+    uint const nr          = outside.count();
+    uint const red_on_base = (red & red_base_).count();
+    if (red_on_base > nr || !base_exits.possible(enter, red, nr - red_on_base)) return false;
     // The soldiers of a parity without an open hole are not used up before the others if
     // one of the others can already enter
     PosSet const open = red_base_ - occupied;
@@ -4074,12 +4245,14 @@ bool NextEntry::blue_to_move(Source const& source, Moved const& moved) const {
         possible = source.spare_move ?
             spare_possible(work, *reasons, blue, red, nr, red_on_base, DEPTH_SPARE) :
             blue_possible (work, *reasons, blue, red, nr, red_on_base, DEPTH_BLUE);
-        // Whether to look for the reason. failed() does not use the limits per parity,
-        // so failed() cannot explain a board that is only rejected by these limits
+        // Whether to look for the reason. failed() does not use the exits or the limits
+        // per parity, so failed() cannot explain a board that is only rejected by these
         bool reason = !possible;
         if (possible && !source.spare_move) {
             Enter const& enter = reasons->enter();
-            if (!entries_in_time(enter, blue, red)) {
+            if (!base_exits.possible(enter, red, nr-1-red_on_base))
+                possible = false;
+            else if (!entries_in_time(enter, blue, red)) {
                 possible = false;
                 reason   = !jumpees_in_time(enter, blue, red, nr, 0);
             } else
@@ -4112,6 +4285,7 @@ PosSet NextEntry::red_targets(Source const& source) const {
 
 NextEntry next_entry;
 BaseEntries base_entries;
+BaseExits base_exits;
 
 MoveFinder::MoveFinder(PosSet const& occupied):
     empty_{board_set - occupied}, jumpees_{occupied} {}
